@@ -137,10 +137,6 @@
                 text-align: initial !important;
                 max-width: none !important;
             }
-            sub, sup {
-                direction: ltr !important;
-                unicode-bidi: isolate !important;
-            }
             .katex-display::-webkit-scrollbar,
             .katex::-webkit-scrollbar,
             .math-block::-webkit-scrollbar,
