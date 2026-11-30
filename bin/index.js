@@ -21,12 +21,20 @@ import {
     resolveIdeAppDir,
     hasIdeBackup
 } from './patch-ide.js';
+import {
+    patchFreebuff,
+    restoreFreebuff,
+    getFreebuffAsarPath,
+    detectFreebuffAsarPath,
+    resolveFreebuffAsarPath,
+    hasFreebuffBackup
+} from './patch-freebuff.js';
 
 import { exec } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const { cyan, bold, blue, green, yellow } = picocolors;
+const { cyan, bold, blue, green, yellow, red } = picocolors;
 
 const pkgPath = path.join(__dirname, '..', 'package.json');
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
@@ -125,7 +133,7 @@ function printBanner() {
         console.log(applyGradient(line));
     }
     console.log('');
-    console.log(`\x1b[2m  RTL & UI Patcher for Antigravity & Antigravity IDE | v${pkg.version}\x1b[0m\n`);
+    console.log(`\x1b[2m  RTL & UI Patcher for Antigravity, Antigravity IDE & Freebuff | v${pkg.version}\x1b[0m\n`);
 }
 
 printBanner();
@@ -134,29 +142,34 @@ const args = process.argv.slice(2);
 
 if (args.includes('--help') || args.includes('-h')) {
     console.log(`Usage:
-  npx antigravity-rtl [options] [path]
+  npx antigravity-rtl [target] [options] [path]
+
+Targets:
+  antigravity        Patch or restore Antigravity (App & IDE)
+  freebuff           Patch or restore Freebuff Desktop
 
 Options:
   --ide              Patch or restore Antigravity IDE only (VS Code Edition)
   --app              Patch or restore Antigravity Standalone App only
   -r, --restore      Revert changes and restore original backup files
-  --path <dir/file>  Specify custom path to IDE directory or app.asar
+  --path <dir/file>  Specify custom path to app directory or app.asar
   --browser          Install the Remote Control browser extension folder
   -h, --help         Show this help message
 
 Default Behavior:
-  Running without --app or --ide will auto-detect installed applications:
-  • If both Antigravity and Antigravity IDE are found, both will be patched.
-  • If only one is found, that one will be patched.
-  • Running with --restore will restore all detected applications with backups.
+  Running without a target auto-detects all installed supported apps:
+  • If one app is found, it is patched directly.
+  • If multiple apps are found, an interactive picker lets you choose.
+  • Running with --restore filters to detected apps that have backups.
 
 Examples:
-  npx antigravity-rtl               # Auto-detect and patch both/available apps
-  npx antigravity-rtl --ide         # Patch only Antigravity IDE
-  npx antigravity-rtl --app         # Patch only Antigravity Standalone App
-  npx antigravity-rtl --restore     # Restore all detected patched apps
-  npx antigravity-rtl -r --ide      # Restore only Antigravity IDE
-  npx antigravity-rtl --browser     # Extension for Remote Control in Chrome/Arc
+  npx antigravity-rtl                  # Auto-detect and pick/patch installed apps
+  npx antigravity-rtl freebuff         # Patch Freebuff Desktop
+  npx antigravity-rtl freebuff -r      # Restore Freebuff Desktop
+  npx antigravity-rtl --ide            # Patch only Antigravity IDE
+  npx antigravity-rtl --app            # Patch only Antigravity Standalone App
+  npx antigravity-rtl --restore        # Restore detected patched apps
+  npx antigravity-rtl --browser        # Extension for Remote Control in Chrome/Arc
 `);
     process.exit(0);
 }
@@ -186,70 +199,145 @@ const isRestore = args.includes('--restore') || args.includes('-r');
 const forceIde = args.includes('--ide');
 const forceApp = args.includes('--app');
 
-// Find custom path argument if provided e.g. --path /foo/bar or last positional argument
+const KNOWN_TARGETS = new Set(['antigravity', 'freebuff']);
+
 let customPath = null;
+const skipIdx = new Set();
 const pathArgIdx = args.indexOf('--path');
 if (pathArgIdx !== -1 && args[pathArgIdx + 1]) {
     customPath = args[pathArgIdx + 1];
-} else {
-    const nonFlags = args.filter(a => !a.startsWith('-'));
-    if (nonFlags.length > 0) {
-        customPath = nonFlags[0];
-    }
+    skipIdx.add(pathArgIdx);
+    skipIdx.add(pathArgIdx + 1);
+}
+const positional = args.filter((a, i) => !skipIdx.has(i) && !a.startsWith('-'));
+let targetArg = null;
+if (positional.length > 0 && KNOWN_TARGETS.has(positional[0].toLowerCase())) {
+    targetArg = positional[0].toLowerCase();
+    if (!customPath && positional[1]) customPath = positional[1];
+} else if (!customPath && positional.length > 0) {
+    customPath = positional[0];
 }
 
+const TARGETS = [
+    {
+        id: 'app',
+        group: 'antigravity',
+        name: 'Antigravity (Standalone App)',
+        detect: detectAppAsarPath,
+        promptPath: getAppAsarPath,
+        hasBackup: hasAppBackup,
+        patch: patchApp,
+        restore: restoreApp
+    },
+    {
+        id: 'ide',
+        group: 'antigravity',
+        name: 'Antigravity IDE',
+        detect: detectIdeAppPath,
+        promptPath: getIdeAppPath,
+        hasBackup: hasIdeBackup,
+        patch: patchIde,
+        restore: restoreIde
+    },
+    {
+        id: 'freebuff',
+        group: 'freebuff',
+        name: 'Freebuff Desktop',
+        detect: detectFreebuffAsarPath,
+        promptPath: getFreebuffAsarPath,
+        hasBackup: hasFreebuffBackup,
+        patch: patchFreebuff,
+        restore: restoreFreebuff
+    }
+];
+
 async function main() {
-    const [runApp, runIde, verb] = isRestore
-        ? [restoreApp, restoreIde, 'restore']
-        : [patchApp, patchIde, 'patch'];
+    const verb = isRestore ? 'restore' : 'patch';
+    const runTarget = (t, p, o) => (isRestore ? t.restore(p, o) : t.patch(p, o));
     let ok = false;
+    let patchedAntigravity = false;
 
-    if (customPath) {
+    if (targetArg === 'freebuff') {
+        const t = TARGETS.find(x => x.id === 'freebuff');
+        let targetPath;
+        if (customPath) {
+            targetPath = resolveFreebuffAsarPath(customPath);
+            if (!targetPath) {
+                console.error(red(`\n✖ Could not find Freebuff app.asar at "${customPath}". Aborting.\n`));
+                process.exit(1);
+            }
+        } else {
+            targetPath = await t.promptPath();
+        }
+        ok = await runTarget(t, targetPath);
+    } else if (customPath) {
         const ideDir = resolveIdeAppDir(customPath);
-        ok = (forceIde || ideDir) ? await runIde(ideDir || customPath) : await runApp(customPath);
+        if (forceIde || ideDir) {
+            ok = await (isRestore ? restoreIde : patchIde)(ideDir || customPath);
+        } else {
+            ok = await (isRestore ? restoreApp : patchApp)(customPath);
+        }
+        patchedAntigravity = ok;
     } else if (forceApp && !forceIde) {
-        ok = await runApp(await getAppAsarPath());
+        ok = await (isRestore ? restoreApp : patchApp)(await getAppAsarPath());
+        patchedAntigravity = ok;
     } else if (forceIde && !forceApp) {
-        ok = await runIde(await getIdeAppPath());
+        ok = await (isRestore ? restoreIde : patchIde)(await getIdeAppPath());
+        patchedAntigravity = ok;
     } else {
-        const appPath = detectAppAsarPath();
-        const ideDir = detectIdeAppPath();
+        const pool = targetArg ? TARGETS.filter(t => t.group === targetArg) : TARGETS;
+        const detected = pool
+            .map(t => {
+                const foundPath = t.detect();
+                return foundPath ? { target: t, path: foundPath, hasBackup: t.hasBackup(foundPath) } : null;
+            })
+            .filter(Boolean);
 
-        if (!appPath && !ideDir) {
-            console.log(yellow('⚠ Could not automatically locate Antigravity or Antigravity IDE.'));
-            const { target } = await prompts({
+        if (detected.length === 0) {
+            console.log(yellow('⚠ Could not automatically locate any supported application.'));
+            const { pickedId } = await prompts({
                 type: 'select',
-                name: 'target',
+                name: 'pickedId',
                 message: `Which application would you like to ${verb}?`,
-                choices: [
-                    { title: 'Antigravity IDE (VS Code Edition)', value: 'ide' },
-                    { title: 'Antigravity (Standalone App)', value: 'app' }
-                ],
+                choices: pool.map(t => ({ title: t.name, value: t.id })),
                 initial: 0
             });
-            if (!target) process.exit(0);
-            ok = target === 'ide' ? await runIde(await getIdeAppPath()) : await runApp(await getAppAsarPath());
+            if (!pickedId) process.exit(0);
+            const picked = pool.find(t => t.id === pickedId);
+            ok = await runTarget(picked, await picked.promptPath());
+            if (ok && picked.group === 'antigravity') patchedAntigravity = true;
         } else {
-            const targets = [
-                appPath && { name: 'Antigravity (Standalone App)', run: o => runApp(appPath, o), hasBackup: hasAppBackup(appPath) },
-                ideDir && { name: 'Antigravity IDE', run: o => runIde(ideDir, o), hasBackup: hasIdeBackup(ideDir) }
-            ].filter(t => t && (!isRestore || t.hasBackup));
-
-            if (targets.length === 0) {
+            let selected = detected.filter(d => !isRestore || d.hasBackup);
+            if (selected.length === 0) {
                 console.log(yellow('⚠ No backup files found to restore for detected application(s).\n'));
                 return;
             }
 
-            const multi = targets.length > 1;
-            if (multi && !isRestore) {
-                console.log(bold(cyan('ℹ Found both Antigravity (Standalone App) and Antigravity IDE!')));
-                console.log(bold(cyan('  Patching both applications...\n')));
+            if (selected.length > 1 && process.stdout.isTTY) {
+                const { chosen } = await prompts({
+                    type: 'multiselect',
+                    name: 'chosen',
+                    message: `Select application(s) to ${verb}:`,
+                    choices: selected.map((d, i) => ({ title: d.target.name, value: i, selected: true })),
+                    hint: 'Space to toggle, Enter to confirm',
+                    min: 1
+                });
+                if (!chosen || chosen.length === 0) process.exit(0);
+                selected = chosen.map(i => selected[i]);
             }
-            for (const [i, t] of targets.entries()) {
-                if (isRestore) console.log(blue(`ℹ Found backup for ${t.name}. Restoring...`));
-                else if (multi) console.log(bold(`${i ? '\n' : ''}--- ${i + 1}/2: ${t.name} ---`));
-                else console.log(blue(`ℹ Found ${t.name}. Patching...\n`));
-                if (await t.run({ exitOnError: !multi })) ok = true;
+
+            const multi = selected.length > 1;
+            if (multi && !isRestore) {
+                console.log(bold(cyan(`ℹ Patching ${selected.length} applications...\n`)));
+            }
+            for (const [i, item] of selected.entries()) {
+                if (isRestore) console.log(blue(`ℹ Found backup for ${item.target.name}. Restoring...`));
+                else if (multi) console.log(bold(`${i ? '\n' : ''}--- ${i + 1}/${selected.length}: ${item.target.name} ---`));
+                else console.log(blue(`ℹ Found ${item.target.name}. Patching...\n`));
+                if (await runTarget(item.target, item.path, { exitOnError: !multi })) {
+                    ok = true;
+                    if (item.target.group === 'antigravity') patchedAntigravity = true;
+                }
             }
             if (multi && ok && !isRestore) {
                 console.log(bold(green('\n✨ Done! Please restart your application(s) to enjoy RTL.\n')));
@@ -258,7 +346,9 @@ async function main() {
     }
 
     if (ok && !isRestore) {
-        console.log(cyan('\nRemote Control in the browser is separate. Set it up with: npx antigravity-rtl --browser\n'));
+        if (patchedAntigravity) {
+            console.log(cyan('\nRemote Control in the browser is separate. Set it up with: npx antigravity-rtl --browser\n'));
+        }
         await promptForStar();
     }
 }

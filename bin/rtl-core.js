@@ -19,14 +19,22 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
         label[for^="ask-opt-"]
     `;
 
+    const INPUTS = '[contenteditable="true"] p, [contenteditable="true"], textarea[data-testid="ask-question-writein"]';
+    const EXCLUDE = '.monaco-editor, .terminal';
+
     function setDir(el, dir) {
         if (el.getAttribute('dir') !== dir) el.setAttribute('dir', dir);
     }
 
     // Sets dir on inputs and chat blocks from their first strong character.
-    function updateDir(forceRTL) {
-        document.querySelectorAll('[contenteditable="true"] p, [contenteditable="true"], textarea[data-testid="ask-question-writein"]').forEach(el => {
-            const raw = el.tagName === 'TEXTAREA' ? el.value : el.textContent;
+    function updateDir(forceRTL, opts) {
+        const inputs = (opts && opts.inputs) || INPUTS;
+        const blocks = (opts && opts.blocks) || BLOCKS;
+        const exclude = (opts && opts.exclude) || EXCLUDE;
+
+        document.querySelectorAll(inputs).forEach(el => {
+            if (exclude && el.closest(exclude)) return;
+            const raw = (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') ? el.value : el.textContent;
             const text = (raw || '').replace(ZERO_WIDTH, '').trim();
             if (text.length > 0) {
                 setDir(el, /^[^a-zA-Z]*[֑-߿יִ-﷽ﹰ-ﻼ]/.test(text) ? 'rtl' : 'ltr');
@@ -35,8 +43,8 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
             }
         });
 
-        document.querySelectorAll(BLOCKS).forEach(el => {
-            if (el.tagName === 'PRE' || el.tagName === 'CODE' || el.closest('.monaco-editor') || el.closest('.terminal')) return;
+        document.querySelectorAll(blocks).forEach(el => {
+            if (el.tagName === 'PRE' || el.tagName === 'CODE' || (exclude && el.closest(exclude))) return;
 
             let dir = 'auto';
             if (forceRTL) {
@@ -62,9 +70,15 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
         document.body.addEventListener('input', schedule, { capture: true });
         document.body.addEventListener('focusin', schedule, { capture: true });
         new MutationObserver((mutations) => {
-            const hasExternal = mutations.some(m => [...m.addedNodes].some(node => !node.id || !node.id.startsWith('antigravity-rtl')));
+            const hasExternal = mutations.some(m => {
+                if (m.type === 'characterData') {
+                    const p = m.target && m.target.parentElement;
+                    return !p || !p.closest('[id^="antigravity-rtl"]');
+                }
+                return [...m.addedNodes].some(node => !node.id || !node.id.startsWith('antigravity-rtl'));
+            });
             if (hasExternal) schedule();
-        }).observe(document.body, { childList: true, subtree: true });
+        }).observe(document.body, { childList: true, subtree: true, characterData: true });
     }
 
     // Alt+R (⌥R on macOS). Cmd/Ctrl are excluded so ⌥⌘R (VS Code's regex toggle) and AltGr keep working.
