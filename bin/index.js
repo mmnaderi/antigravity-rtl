@@ -29,6 +29,12 @@ import {
     resolveFreebuffAsarPath,
     hasFreebuffBackup
 } from './patch-freebuff.js';
+import {
+    runWatcher,
+    installWatcher,
+    uninstallWatcher,
+    isWatcherInstalled
+} from './watcher.js';
 
 import { exec } from 'child_process';
 
@@ -151,7 +157,11 @@ Targets:
 Options:
   --ide              Patch or restore Antigravity IDE only (VS Code Edition)
   --app              Patch or restore Antigravity Standalone App only
-  -r, --restore      Revert changes and restore original backup files
+  -r, --restore      Revert changes and restore original backup files (also removes the watcher)
+  --install-watcher  Re-patch Antigravity automatically after updates (background service)
+  --uninstall-watcher Remove the auto-repatch background service
+  --no-watcher       Do not ask about the auto-repatch watcher after patching
+  --watch            Run the auto-repatch watcher in this terminal
   --path <dir/file>  Specify custom path to app directory or app.asar
   --browser          Install the Remote Control browser extension folder
   -h, --help         Show this help message
@@ -192,6 +202,20 @@ function installBrowserExtension() {
 
 if (args.includes('--browser')) {
     installBrowserExtension();
+    process.exit(0);
+}
+
+if (args.includes('--watch')) {
+    if (await runWatcher()) await new Promise(() => {});
+    process.exit(0);
+}
+
+if (args.includes('--install-watcher')) {
+    process.exit(installWatcher() ? 0 : 1);
+}
+
+if (args.includes('--uninstall-watcher')) {
+    uninstallWatcher();
     process.exit(0);
 }
 
@@ -253,6 +277,8 @@ const TARGETS = [
 
 async function main() {
     const verb = isRestore ? 'restore' : 'patch';
+    // Remove the watcher first: a running one would re-patch what we restore.
+    if (isRestore && targetArg !== 'freebuff') uninstallWatcher({ silent: true });
     const runTarget = (t, p, o) => (isRestore ? t.restore(p, o) : t.patch(p, o));
     let ok = false;
     let patchedAntigravity = false;
@@ -348,9 +374,23 @@ async function main() {
     if (ok && !isRestore) {
         if (patchedAntigravity) {
             console.log(cyan('\nRemote Control in the browser is separate. Set it up with: npx antigravity-rtl --browser\n'));
+            await offerWatcher();
         }
         await promptForStar();
     }
+}
+
+// Asks once per patch; the watcher is never installed without a yes.
+async function offerWatcher() {
+    if (args.includes('--no-watcher') || !process.stdout.isTTY || isWatcherInstalled()) return;
+    const { install } = await prompts({
+        type: 'confirm',
+        name: 'install',
+        message: 'Re-apply the patch automatically after Antigravity updates? (installs a small background service)',
+        initial: false
+    });
+    if (install) installWatcher();
+    else console.log(cyan('You can turn it on later with: npx antigravity-rtl --install-watcher\n'));
 }
 
 main().catch(e => {

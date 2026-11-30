@@ -35,6 +35,15 @@ function readUtils(asarFile) {
     return asar.extractFile(asarFile, 'dist/utils.js').toString('utf8');
 }
 
+export function isAppPatched(asarFile) {
+    if (!asarFile || !fs.existsSync(asarFile)) return false;
+    try {
+        return readUtils(asarFile).includes(PATCH_START);
+    } catch (_) {
+        return false;
+    }
+}
+
 export function stripPatch(code) {
     const match = code.match(PATCH_BLOCK);
     if (!match) return null;

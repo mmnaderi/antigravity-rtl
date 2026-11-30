@@ -81,6 +81,9 @@ Antigravity updates replace patched app files. After updating Antigravity, run `
 | `npx antigravity-rtl` | **Auto-detect & patch**: patches both Antigravity & Antigravity IDE if found, or the installed one |
 | `npx antigravity-rtl --ide` | Directly patch Antigravity IDE only |
 | `npx antigravity-rtl --app` | Directly patch Antigravity Standalone App only |
+| `npx antigravity-rtl --install-watcher` | Enable background watcher to automatically re-patch after application updates |
+| `npx antigravity-rtl --uninstall-watcher` | Disable background auto-repatch watcher |
+| `npx antigravity-rtl --watch` | Run auto-repatch watcher in foreground |
 | `npx antigravity-rtl --restore` | Revert changes and restore original backups for all detected apps |
 | `npx antigravity-rtl --restore --ide` | Revert changes and restore Antigravity IDE only |
 | `npx antigravity-rtl --restore --app` | Revert changes and restore Antigravity Standalone App only |
@@ -88,6 +91,37 @@ Antigravity updates replace patched app files. After updating Antigravity, run `
 | `npx antigravity-rtl --browser` | Install the Remote Control extension folder (Chrome / Arc) |
 
 Remote Control opens this UI in the browser, inside a cross-origin iframe. The desktop patch cannot reach it. `--browser` writes an unpacked Chrome/Arc extension that injects the same RTL engine into that iframe. Load the printed folder from the extensions page (Developer Mode → Load unpacked), then reload the remote tab.
+
+<a id="auto-update-watcher"></a>
+
+## 🔄 Automatic Re-Patch on Updates (Background Watcher)
+
+Antigravity automatically updates in the background, which replaces core files (`app.asar` or IDE workbench assets) with unpatched upstream builds.
+
+**Opt-in**: after patching Antigravity, the CLI asks whether to install the watcher. You can also turn it on any time:
+```bash
+npx antigravity-rtl --install-watcher
+```
+
+When Antigravity updates and replaces its files, the watcher notices the patch is gone and re-applies it. Restart Antigravity to see RTL again.
+
+The background service always runs the latest `antigravity-rtl` from npm (`npx antigravity-rtl@latest --watch`), so it stays in sync with new releases. Without internet it runs the copy in your npm cache.
+
+- **Windows**: hidden startup entry in the user registry (`HKCU\...\Run`).
+- **macOS**: user LaunchAgent (`~/Library/LaunchAgents/com.mmnaderi.antigravity-rtl.plist`).
+- **Linux**: systemd user service (`~/.config/systemd/user/antigravity-rtl.service`).
+
+### Turn the watcher off
+```bash
+npx antigravity-rtl --uninstall-watcher
+```
+
+Restoring the original app with `npx antigravity-rtl --restore` also removes the watcher. Use `--no-watcher` to skip the question when patching.
+
+### Run Watcher in Foreground (Test / Debug):
+```bash
+npx antigravity-rtl --watch
+```
 
 <a id="uninstall"></a>
 
@@ -171,6 +205,9 @@ Antigravity RTL یک ابزار خط فرمان برای افزودن پشتیب
 | `npx antigravity-rtl` | **تشخیص و پچ خودکار**: در صورت وجود هر دو برنامه، هر دو پچ می‌شوند؛ در غیر این صورت برنامهٔ موجود پچ می‌شود |
 | `npx antigravity-rtl --ide` | فقط پچ مستقیم نسخهٔ Antigravity IDE |
 | `npx antigravity-rtl --app` | فقط پچ مستقیم نسخهٔ مستقل Antigravity |
+| `npx antigravity-rtl --install-watcher` | فعال‌سازی واچر پس‌زمینه برای اعمال خودکار مجدد پچ پس از هر آپدیت برنامه |
+| `npx antigravity-rtl --uninstall-watcher` | غیرفعال‌سازی واچر خودکار |
+| `npx antigravity-rtl --watch` | اجرای واچر در پیش‌زمینه |
 | `npx antigravity-rtl --restore` | بازگردانی به نسخه اصلی برای تمام برنامه‌های شناسایی‌شده |
 | `npx antigravity-rtl --restore --ide` | فقط بازگردانی Antigravity IDE به نسخه اصلی |
 | `npx antigravity-rtl --restore --app` | فقط بازگردانی نسخه مستقل Antigravity به نسخه اصلی |
@@ -206,6 +243,36 @@ Remote Control همان رابط را داخل یک iframe با دامنهٔ ج�
 npx antigravity-rtl --restore
 ```
 *(یا برای بازگردانی فقط یک برنامهٔ خاص: `npx antigravity-rtl --restore --ide`)*
+
+<a id="واچر-خودکار"></a>
+
+### 🔄 پچ خودکار پس از هر آپدیت (واچر پس‌زمینه)
+
+Antigravity در پس‌زمینه خودش را آپدیت می‌کند و فایل‌های پچ‌شده را با نسخهٔ خام جایگزین می‌کند.
+
+**اختیاری**: بعد از پچ کردن Antigravity، برنامه می‌پرسد که واچر نصب شود یا نه. هر وقت هم بخواهید می‌توانید روشنش کنید:
+```bash
+npx antigravity-rtl --install-watcher
+```
+
+وقتی Antigravity آپدیت شود، واچر می‌فهمد که پچ رفته و دوباره اعمالش می‌کند. برای دیدن راست‌چین، Antigravity را دوباره باز کنید.
+
+سرویس پس‌زمینه همیشه آخرین نسخهٔ `antigravity-rtl` را از npm اجرا می‌کند (`npx antigravity-rtl@latest --watch`)، پس با نسخه‌های جدید همگام می‌ماند. بدون اینترنت، نسخهٔ موجود در کش npm اجرا می‌شود.
+
+- **ویندوز:** ورودی مخفی در رجیستری کاربر (`HKCU\...\Run`).
+- **مک:** LaunchAgent کاربر در `~/Library/LaunchAgents`.
+- **لینوکس:** سرویس کاربر در `systemd --user`.
+
+#### خاموش کردن واچر
+```bash
+npx antigravity-rtl --uninstall-watcher
+```
+بازگردانی برنامه با `npx antigravity-rtl --restore` هم واچر را حذف می‌کند. با `--no-watcher` موقع پچ سؤالی پرسیده نمی‌شود.
+
+#### اجرای زنده در ترمینال (برای تست و لاگ)
+```bash
+npx antigravity-rtl --watch
+```
 
 ### پچ‌های RTL برای سایر دستیارها و ویرایشگرهای هوش مصنوعی
 

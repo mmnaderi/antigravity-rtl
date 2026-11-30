@@ -13,7 +13,7 @@ const { blue, green, red, yellow } = picocolors;
 const HOOK_IMPORT = "import './antigravity-rtl-main.js';";
 const FONT_SRC_DATA = /font-src[^;]*\bdata:/;
 
-function idePaths(appDir) {
+export function idePaths(appDir) {
     const outDir = path.join(appDir, 'out');
     const wbDir = path.join(outDir, 'vs', 'code', 'electron-browser', 'workbench');
     const mainJsPath = path.join(outDir, 'main.js');
@@ -25,6 +25,17 @@ function idePaths(appDir) {
         workbenchHtmlBak: workbenchHtml + '.rtl-bak',
         jetskiHtmlBak: jetskiHtml + '.rtl-bak'
     };
+}
+
+export function isIdePatched(appDir) {
+    if (!appDir) return false;
+    const { mainJsPath } = idePaths(appDir);
+    if (!fs.existsSync(mainJsPath)) return false;
+    try {
+        return fs.readFileSync(mainJsPath, 'utf8').includes("import './antigravity-rtl-main.js';");
+    } catch (_) {
+        return false;
+    }
 }
 
 function getIdeCandidatePaths() {
