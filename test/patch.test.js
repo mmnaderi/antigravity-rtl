@@ -331,3 +331,41 @@ test('CLI: freebuff subcommand patches and restores a custom .app bundle', async
     execFileSync(process.execPath, [path.join(BIN, 'index.js'), 'freebuff', '-r', '--path', appBundle], { stdio: 'pipe' });
     assert.equal(readFreebuffMain(asarPath), original);
 });
+
+test('standalone app: async invokeWindowLoadUrl anchor patches, avoids duplicate hooks, and restores', async () => {
+    const root = tmp();
+    const src = path.join(root, 'src');
+    fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
+    const original = 'module.exports = async function invokeWindowLoadUrl(win, url) {\n    try {\n        await win.loadURL(url);\n    } catch (err) {\n        return err;\n    }\n};\n';
+    fs.writeFileSync(path.join(src, 'dist', 'utils.js'), original);
+    const asarPath = path.join(root, 'app.asar');
+    await asar.createPackage(src, asarPath);
+
+    assert.equal(await patchApp(asarPath, { exitOnError: false }), true);
+    assert.equal(await patchApp(asarPath, { exitOnError: false }), true);
+    const patched = readUtils(asarPath);
+    assert.equal(patched.split('/* ANTIGRAVITY RTL PATCH */').length - 1, 1);
+    assert.ok(patched.includes('await win.loadURL(url);'));
+
+    let listenerCount = 0;
+    const win = {
+        loadURL: async () => {},
+        webContents: {
+            on: () => { listenerCount++; },
+            getURL: () => 'http://127.0.0.1:4000/',
+            executeJavaScript: () => Promise.resolve()
+        }
+    };
+    const mod = { exports: {} };
+    new Function('module', 'require', '__dirname', patched)(mod, createRequire(import.meta.url), BIN);
+    await mod.exports(win, 'http://127.0.0.1:4000/');
+    await mod.exports(win, 'http://127.0.0.1:4000/');
+    assert.equal(listenerCount, 2);
+
+    fs.unlinkSync(asarPath + '.bak');
+    assert.equal(await patchApp(asarPath, { exitOnError: false }), true);
+    assert.equal(readUtils(asarPath + '.bak'), original);
+
+    assert.equal(await restoreApp(asarPath, { exitOnError: false }), true);
+    assert.equal(readUtils(asarPath), original);
+});

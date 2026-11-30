@@ -16,6 +16,7 @@ const PATCH_END = '/* END ANTIGRAVITY RTL PATCH */';
 const DEFAULT_ANCHOR = 'void win.loadURL(url);';
 const ANCHOR_PATTERNS = [
     /void\s+loadHubWindowUrl\s*\([^;\n]+\);?/,
+    /await\s+win\.loadURL\s*\(\s*url\s*\);?/,
     /void\s+win\.loadURL\s*\(\s*url\s*\);?/
 ];
 const PATCH_BLOCK = /\/\* ANTIGRAVITY RTL PATCH \*\/[\s\S]*?\/\* END ANTIGRAVITY RTL PATCH \*\//;
@@ -181,7 +182,7 @@ export async function patchApp(asarPath, { exitOnError = true } = {}) {
         const core = fs.readFileSync(path.join(__dirname, 'rtl-core.js'), 'utf8');
         const payload = fs.readFileSync(path.join(__dirname, 'payload.js'), 'utf8')
             .replace('__RTL_CORE__', () => JSON.stringify(core))
-            .replace(DEFAULT_ANCHOR, () => anchor);
+            .replace('__LOAD_URL_CALL__', () => anchor);
         utilsCode = utilsCode.replace(anchor, () => `${payload.trimEnd()}\n${PATCH_END}`);
         // Force-enable DevTools in packaged app
         utilsCode = utilsCode.replace(

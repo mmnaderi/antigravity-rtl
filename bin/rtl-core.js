@@ -7,14 +7,12 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
     const STRONG_CHAR = /[A-Za-z؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
     const ARABIC_CHAR = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
     const BLOCKS = `
-        .prose > *,
-        [data-testid="chat-message"] > *,
-        .markdown-body > *,
-        .leading-relaxed > *,
-        [data-testid="user-input-step"],
-        [data-testid="user-input-step"] > *,
-        [data-testid="conversation-view"] p,
-        [data-testid="conversation-view"] li,
+        .prose p, .prose li, .prose ul, .prose ol, .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6, .prose blockquote,
+        .markdown-body p, .markdown-body li, .markdown-body ul, .markdown-body ol, .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, .markdown-body h6, .markdown-body blockquote,
+        [data-testid="chat-message"] p, [data-testid="chat-message"] li, [data-testid="chat-message"] ul, [data-testid="chat-message"] ol, [data-testid="chat-message"] h1, [data-testid="chat-message"] h2, [data-testid="chat-message"] h3, [data-testid="chat-message"] h4, [data-testid="chat-message"] h5, [data-testid="chat-message"] h6,
+        [data-testid="user-input-step"] p, [data-testid="user-input-step"] li, [data-testid="user-input-step"] .whitespace-pre-wrap,
+        [data-testid="conversation-view"] p, [data-testid="conversation-view"] li, [data-testid="conversation-view"] ul, [data-testid="conversation-view"] ol,
+        [data-testid="conversation-view"] h1, [data-testid="conversation-view"] h2, [data-testid="conversation-view"] h3, [data-testid="conversation-view"] h4, [data-testid="conversation-view"] h5, [data-testid="conversation-view"] h6,
         div:has(> [role="radiogroup"]),
         label[for^="ask-opt-"]
     `;
@@ -44,7 +42,7 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
         });
 
         document.querySelectorAll(blocks).forEach(el => {
-            if (el.tagName === 'PRE' || el.tagName === 'CODE' || (exclude && el.closest(exclude))) return;
+            if (el.tagName === 'PRE' || el.tagName === 'CODE' || el.closest('pre') || (exclude && el.closest(exclude))) return;
 
             let dir = 'auto';
             if (forceRTL) {
