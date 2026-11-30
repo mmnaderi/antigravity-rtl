@@ -16,7 +16,7 @@ A right-to-left and typography patch for the [Antigravity](https://antigravity.g
 <a href="https://github.com/mmnaderi/antigravity-rtl/pulls?q=is%3Apr+is%3Aclosed"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/closed-prs/mmnaderi/antigravity-rtl.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;font=space-grotesk&amp;label=Closed+PRs&amp;valueColor=94a3b8&amp;logoColor=94a3b8" /><img alt="Closed PRs" src="https://shieldcn.dev/github/closed-prs/mmnaderi/antigravity-rtl.svg?variant=secondary&amp;size=xs&amp;mode=light&amp;font=space-grotesk&amp;label=Closed+PRs&amp;valueColor=64748b&amp;logoColor=64748b" /></picture></a>
 <a href="https://github.com/mmnaderi/antigravity-rtl/pulls?q=is%3Apr+is%3Amerged"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/merged-prs/mmnaderi/antigravity-rtl.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;font=space-grotesk&amp;label=Merged+PRs&amp;valueColor=a855f7&amp;logoColor=a855f7" /><img alt="Merged PRs" src="https://shieldcn.dev/github/merged-prs/mmnaderi/antigravity-rtl.svg?variant=secondary&amp;size=xs&amp;mode=light&amp;font=space-grotesk&amp;label=Merged+PRs&amp;valueColor=7e22ce&amp;logoColor=7e22ce" /></picture></a>
 
-[Features](#features) · [Install](#install) · [CLI Options](#cli-options--flags) · [Uninstall](#uninstall) · [How it works](#how-it-works) · [Downloads & Stars](#downloads-and-stars) · [Inspired by this Project](#projects-inspired-by-antigravity-rtl) · [فارسی](#فارسی)
+[Features](#features) · [Install](#install) · [CLI Options](#cli-options--flags) · [Uninstall](#uninstall) · [How it works](#how-it-works) · [Downloads & Stars](#downloads-and-stars) · [AI RTL Patches](#ai-agents--editors-rtl-patches) · [Inspired by this Project](#projects-inspired-by-antigravity-rtl) · [فارسی](#فارسی)
 
 </div>
 
@@ -117,6 +117,24 @@ npx antigravity-rtl --restore
 
 <a href="https://www.star-history.com/?repos=mmnaderi%2Fantigravity-rtl&type=date&legend=top-left"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/chart/github/stars/mmnaderi/antigravity-rtl.svg?font=space-grotesk&amp;color=eab308&amp;fill=eab308&amp;logo=false&amp;title=Stars+%E2%80%94+mmnaderi%2Fantigravity-rtl&amp;icon=ri%3AFaStar&amp;mode=dark" /><img alt="chart" src="https://shieldcn.dev/chart/github/stars/mmnaderi/antigravity-rtl.svg?font=space-grotesk&amp;color=eab308&amp;fill=eab308&amp;logo=false&amp;title=Stars+%E2%80%94+mmnaderi%2Fantigravity-rtl&amp;icon=ri%3AFaStar&amp;mode=light" /></picture></a>
 
+## AI Agents & Editors RTL Patches
+
+A curated list of community and official RTL & typography patches for AI coding agents, assistants, and developer tools:
+
+| Tool / App | Patch Repository | Author | Description |
+| :--- | :--- | :--- | :--- |
+| **ChatGPT** | [`chatgpt-rtl`](https://github.com/mmnaderi/chatgpt-rtl) | [@mmnaderi](https://github.com/mmnaderi) | Smart RTL & typography patcher for ChatGPT desktop |
+| **Claude** | [`claude-desktop-rtl`](https://github.com/mmnaderi/claude-desktop-rtl) | [@mmnaderi](https://github.com/mmnaderi) | RTL and Persian typography patch for Claude Desktop |
+| **Comet** | [`comet-patch`](https://github.com/mmnaderi/comet-patch) | [@mmnaderi](https://github.com/mmnaderi) | Language-specific prompts and typography patch for Comet (macOS) |
+| **Cursor** | [`cursor-rtl`](https://github.com/mmnaderi/cursor-rtl) | [@mmnaderi](https://github.com/mmnaderi) | Smart RTL and Persian font patch for Cursor AI editor |
+| **Hermes Agent** | [`hermes-persian-rtl`](https://github.com/mmnaderi/hermes-persian-rtl) | [@mmnaderi](https://github.com/mmnaderi) | Typography & smart RTL plugin for Hermes Agent Desktop |
+| **OpenCode** | [`opencode-rtl`](https://github.com/SMhdAsadi/opencode-rtl) | [@SMhdAsadi](https://github.com/SMhdAsadi) | Smart RTL patcher for OpenCode desktop app |
+| **Qoder** | [`qoder-rtl`](https://github.com/Pezhm4n/qoder-rtl) | [@Pezhm4n](https://github.com/Pezhm4n) | RTL patcher for Qoder desktop chat |
+| **ZCode** | [`rtl-zcode`](https://github.com/Morteza-NW/rtl-zcode) | [@Morteza-NW](https://github.com/Morteza-NW) | Persian & Arabic RTL support for ZCode Desktop |
+| **Zed** | [`Zed-RTL`](https://github.com/AmirAliManzar/Zed-RTL) | [@AmirAliManzar](https://github.com/AmirAliManzar) | RTL text rendering and caret movement for Zed editor |
+
+> Have you created or spotted an RTL patch for another AI agent or editor? Please [open a pull request](https://github.com/mmnaderi/antigravity-rtl/pulls) to add it here!
+
 ## Projects Inspired by Antigravity RTL
 
 Open-source tools and community projects inspired by or adapted from this project:
@@ -186,6 +204,24 @@ Remote Control همان رابط را داخل یک iframe با دامنهٔ ج�
 npx antigravity-rtl --restore
 ```
 *(یا برای بازگردانی فقط یک برنامهٔ خاص: `npx antigravity-rtl --restore --ide`)*
+
+### پچ‌های RTL برای سایر دستیارها و ویرایشگرهای هوش مصنوعی
+
+فهرست ابزارها و پچ‌های جامعهٔ کاربری برای پشتیبانی از راست‌به‌چپ و تایپوگرافی در دستیارها و ابزارهای هوش مصنوعی:
+
+| ابزار / برنامه | ریپازیتوری پچ | توسعه‌دهنده | توضیحات |
+| :--- | :--- | :--- | :--- |
+| **ChatGPT** | [`chatgpt-rtl`](https://github.com/mmnaderi/chatgpt-rtl) | [@mmnaderi](https://github.com/mmnaderi) | پچ هوشمند RTL و تایپوگرافی برای نسخه دسکتاپ ChatGPT |
+| **Claude** | [`claude-desktop-rtl`](https://github.com/mmnaderi/claude-desktop-rtl) | [@mmnaderi](https://github.com/mmnaderi) | پشتیبانی از راست‌چین و فونت فارسی در Claude Desktop |
+| **Comet** | [`comet-patch`](https://github.com/mmnaderi/comet-patch) | [@mmnaderi](https://github.com/mmnaderi) | بهینه‌سازی پرامپت‌ها و اصلاح تایپوگرافی Comet در مک |
+| **Cursor** | [`cursor-rtl`](https://github.com/mmnaderi/cursor-rtl) | [@mmnaderi](https://github.com/mmnaderi) | پچ هوشمند راست‌چین و فونت فارسی برای ویرایشگر Cursor AI |
+| **Hermes Agent** | [`hermes-persian-rtl`](https://github.com/mmnaderi/hermes-persian-rtl) | [@mmnaderi](https://github.com/mmnaderi) | افزونهٔ تایپوگرافی و RTL برای نسخه دسکتاپ Hermes Agent |
+| **OpenCode** | [`opencode-rtl`](https://github.com/SMhdAsadi/opencode-rtl) | [@SMhdAsadi](https://github.com/SMhdAsadi) | پچ هوشمند RTL برای برنامه دسکتاپ OpenCode |
+| **Qoder** | [`qoder-rtl`](https://github.com/Pezhm4n/qoder-rtl) | [@Pezhm4n](https://github.com/Pezhm4n) | پچ راست‌چین‌سازی محیط چت دسکتاپ Qoder |
+| **ZCode** | [`rtl-zcode`](https://github.com/Morteza-NW/rtl-zcode) | [@Morteza-NW](https://github.com/Morteza-NW) | پشتیبانی هوشمند از راست‌چین و فونت فارسی در برنامه دسکتاپ ZCode |
+| **Zed** | [`Zed-RTL`](https://github.com/AmirAliManzar/Zed-RTL) | [@AmirAliManzar](https://github.com/AmirAliManzar) | اصلاح رندر متن راست‌چین و حرکت نشانگر در ادیتور Zed |
+
+> اگر برای ابزار یا ادیتور هوش مصنوعی دیگری پچ راست‌چین ساخته‌اید، خوشحال می‌شویم با [ارسال Pull Request](https://github.com/mmnaderi/antigravity-rtl/pulls) آن را به این لیست اضافه کنید!
 
 ### پروژه‌های الهام‌گرفته از این پروژه
 
