@@ -418,6 +418,7 @@ if (!win.__antigravityRtlHooked) {
                         [data-testid="chat-message"] p, [data-testid="chat-message"] li, [data-testid="chat-message"] ul, [data-testid="chat-message"] ol, [data-testid="chat-message"] h1, [data-testid="chat-message"] h2, [data-testid="chat-message"] h3, [data-testid="chat-message"] h4, [data-testid="chat-message"] h5, [data-testid="chat-message"] h6,
                         [data-testid="user-input-step"] p, [data-testid="user-input-step"] li, [data-testid="user-input-step"] .whitespace-pre-wrap,
                         [data-testid="conversation-view"] p, [data-testid="conversation-view"] li, [data-testid="conversation-view"] ul, [data-testid="conversation-view"] ol,
+                        [data-testid="conversation-view"] h1, [data-testid="conversation-view"] h2, [data-testid="conversation-view"] h3, [data-testid="conversation-view"] h4, [data-testid="conversation-view"] h5, [data-testid="conversation-view"] h6, [data-testid="conversation-view"] blockquote,
                         .leading-relaxed p, .leading-relaxed li,
                         div:has(> [role="radiogroup"]),
                         label[for^="ask-opt-"] {
@@ -451,6 +452,11 @@ if (!win.__antigravityRtlHooked) {
                         p, li, blockquote, h1, h2, h3, h4, h5, h6, ul, ol {
                             unicode-bidi: plaintext;
                             text-align: start;
+                        }
+                        p[dir="rtl"], li[dir="rtl"], blockquote[dir="rtl"],
+                        h1[dir="rtl"], h2[dir="rtl"], h3[dir="rtl"], h4[dir="rtl"], h5[dir="rtl"], h6[dir="rtl"] {
+                            direction: rtl;
+                            text-align: right;
                         }
                         .prose > *, [data-testid="chat-message"] > *, .markdown-body > * {
                             unicode-bidi: plaintext;
