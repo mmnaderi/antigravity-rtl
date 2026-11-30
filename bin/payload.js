@@ -1,5 +1,7 @@
 /* ANTIGRAVITY RTL PATCH */
-win.webContents.on('console-message', (event, ...args) => {
+if (!win.__antigravityRtlHooked) {
+    win.__antigravityRtlHooked = true;
+    win.webContents.on('console-message', (event, ...args) => {
         let message = '';
         if (args.length === 1 && typeof args[0] === 'object' && args[0] !== null) {
             message = args[0].message;
@@ -21,7 +23,6 @@ win.webContents.on('console-message', (event, ...args) => {
             } catch (e) {}
         }
     });
-    void win.loadURL(url);
     
     win.webContents.on('dom-ready', () => {
         // Strict Guard: only inject into local application server
@@ -1098,4 +1099,6 @@ win.webContents.on('console-message', (event, ...args) => {
             console.error("Failed to read offline font", e);
         }
     });
+}
+__LOAD_URL_CALL__
 
