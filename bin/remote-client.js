@@ -15,6 +15,11 @@
     style.id = 'antigravity-rtl-style';
     document.head.appendChild(style);
 
+    // Cheap first-strong-letter check, shared by textDir and the PRE handling below.
+    function isRtl(text) {
+        return textDir(text) === 'rtl';
+    }
+
     function textDir(text) {
         const clean = (text || '').replace(/[\u200B-\u200F\uFEFF]/g, '').trim();
         if (!clean) return null;
@@ -45,9 +50,31 @@
                 unicode-bidi: plaintext;
                 text-align: start;
             }
-            pre, code, pre *, code * {
+            [contenteditable="true"] [contenteditable="false"],
+            [contenteditable="true"] [data-lexical-decorator="true"] {
                 direction: ltr !important;
                 text-align: left !important;
+                unicode-bidi: isolate !important;
+                display: inline-flex !important;
+            }
+            pre:not([dir="rtl"]), code:not([dir="rtl"]),
+            pre:not([dir="rtl"]) *, code:not([dir="rtl"]) * {
+                direction: ltr !important;
+                text-align: left !important;
+                unicode-bidi: isolate !important;
+            }
+            pre[dir="rtl"] .code-block,
+            pre[dir="rtl"] .code-block *,
+            pre[dir="rtl"] .code-line,
+            pre[dir="rtl"] .code-line *,
+            pre[dir="rtl"] .line-content,
+            pre[dir="rtl"] .line-content *,
+            pre[dir="rtl"] code,
+            pre[dir="rtl"] code *,
+            code[dir="rtl"],
+            code[dir="rtl"] * {
+                direction: rtl !important;
+                text-align: right !important;
                 unicode-bidi: isolate !important;
             }
             .md-table-host {
@@ -96,7 +123,32 @@
             setDir(el, rtl ? 'rtl' : 'ltr');
         });
         document.querySelectorAll(BLOCKS).forEach(el => {
-            if (el.tagName === 'PRE' || el.tagName === 'CODE') return;
+            if (el.tagName === 'PRE') {
+                const langEl = el.querySelector ? el.querySelector('.font-sans, [class*="text-muted-foreground"], [data-language], code[class*="language-"]') : null;
+                let lang = '';
+                if (langEl) {
+                    if (langEl.getAttribute && langEl.getAttribute('data-language')) {
+                        lang = langEl.getAttribute('data-language');
+                    } else if (langEl.className && typeof langEl.className === 'string' && langEl.className.includes('language-')) {
+                        const m = langEl.className.match(/language-([a-z0-9_-]+)/i);
+                        if (m) lang = m[1];
+                    } else {
+                        lang = (langEl.textContent || '').trim();
+                    }
+                }
+                lang = (lang || '').toLowerCase();
+                const isTextOrMd = !lang || ['markdown', 'md', 'text', 'txt', 'plaintext'].includes(lang);
+
+                const contentEl = (el.querySelector ? el.querySelector('.code-block, code') : null) || el;
+                const text = (contentEl.textContent || '').replace(/[\u200B-\u200F\uFEFF]/g, '').trim();
+                if (isTextOrMd && isRtl(text)) {
+                    setDir(el, isRTL ? 'rtl' : 'ltr');
+                } else {
+                    setDir(el, null);
+                }
+                return;
+            }
+            if (el.tagName === 'CODE') return;
             const isTableHost = (typeof el.className === 'string' && el.className.includes('md-table-host')) || (typeof el.closest === 'function' && el.closest('.md-table-host'));
             if (isTableHost) {
                 if (el.hasAttribute('dir')) el.removeAttribute('dir');

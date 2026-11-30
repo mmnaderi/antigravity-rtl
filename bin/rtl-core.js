@@ -3,9 +3,9 @@
  * Injected before the standalone app payload (patch-app.js) and the IDE client (patch-ide.js).
  */
 window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
-    const ZERO_WIDTH = /[​-‏﻿]/g;
-    const STRONG_CHAR = /[A-Za-z؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
-    const ARABIC_CHAR = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
+    const ZERO_WIDTH = /[\u200B-\u200F\uFEFF]/g;
+    const STRONG_CHAR = /[A-Za-z\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+    const ARABIC_CHAR = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
     const BLOCKS = `
         .prose p, .prose li, .prose ul, .prose ol, .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6, .prose blockquote,
         .markdown-body p, .markdown-body li, .markdown-body ul, .markdown-body ol, .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, .markdown-body h6, .markdown-body blockquote,
@@ -13,12 +13,19 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
         [data-testid="user-input-step"] p, [data-testid="user-input-step"] li, [data-testid="user-input-step"] .whitespace-pre-wrap,
         [data-testid="conversation-view"] p, [data-testid="conversation-view"] li, [data-testid="conversation-view"] ul, [data-testid="conversation-view"] ol,
         [data-testid="conversation-view"] h1, [data-testid="conversation-view"] h2, [data-testid="conversation-view"] h3, [data-testid="conversation-view"] h4, [data-testid="conversation-view"] h5, [data-testid="conversation-view"] h6,
+        .prose pre, .markdown-body pre, [data-testid="chat-message"] pre, [data-testid="conversation-view"] pre,
         div:has(> [role="radiogroup"]),
         label[for^="ask-opt-"]
     `;
 
     const INPUTS = '[contenteditable="true"] p, [contenteditable="true"], textarea[data-testid="ask-question-writein"]';
-    const EXCLUDE = '.monaco-editor, .terminal';
+    const EXCLUDE = '.monaco-editor, .terminal, .xterm';
+
+    // Direction from the first strong letter: cheap, so it can run on every DOM change.
+    function isRtl(text) {
+        const first = (text || '').replace(ZERO_WIDTH, '').match(STRONG_CHAR);
+        return !!first && ARABIC_CHAR.test(first[0]);
+    }
 
     function setDir(el, dir) {
         if (el.getAttribute('dir') !== dir) el.setAttribute('dir', dir);
@@ -35,14 +42,42 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
             const raw = (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') ? el.value : el.textContent;
             const text = (raw || '').replace(ZERO_WIDTH, '').trim();
             if (text.length > 0) {
-                setDir(el, /^[^a-zA-Z]*[֑-߿יִ-﷽ﹰ-ﻼ]/.test(text) ? 'rtl' : 'ltr');
+                setDir(el, (forceRTL || isRtl(text)) ? 'rtl' : 'ltr');
             } else if (el.hasAttribute('dir')) {
                 el.removeAttribute('dir');
             }
         });
 
         document.querySelectorAll(blocks).forEach(el => {
-            if (el.tagName === 'PRE' || el.tagName === 'CODE' || el.closest('pre') || (exclude && el.closest(exclude))) return;
+            if (exclude && el.closest(exclude)) return;
+
+            if (el.tagName === 'PRE') {
+                const langEl = el.querySelector ? el.querySelector('.font-sans, [class*="text-muted-foreground"], [data-language], code[class*="language-"]') : null;
+                let lang = '';
+                if (langEl) {
+                    if (langEl.getAttribute && langEl.getAttribute('data-language')) {
+                        lang = langEl.getAttribute('data-language');
+                    } else if (langEl.className && typeof langEl.className === 'string' && langEl.className.includes('language-')) {
+                        const m = langEl.className.match(/language-([a-z0-9_-]+)/i);
+                        if (m) lang = m[1];
+                    } else {
+                        lang = (langEl.textContent || '').trim();
+                    }
+                }
+                lang = (lang || '').toLowerCase();
+                const isTextOrMd = !lang || ['markdown', 'md', 'text', 'txt', 'plaintext'].includes(lang);
+
+                const contentEl = (el.querySelector ? el.querySelector('.code-block, code') : null) || el;
+                const text = (contentEl.textContent || '').replace(ZERO_WIDTH, '').trim();
+                if (isTextOrMd && isRtl(text)) {
+                    setDir(el, 'rtl');
+                } else if (el.getAttribute('dir') === 'rtl') {
+                    el.removeAttribute('dir');
+                }
+                return;
+            }
+
+            if (el.tagName === 'CODE' || el.closest('pre')) return;
 
             // Preserve table host container geometry (prevent margin-inline/bleed distortion)
             const isTableHost = (typeof el.className === 'string' && el.className.includes('md-table-host')) || (typeof el.closest === 'function' && el.closest('.md-table-host'));
@@ -55,8 +90,8 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
             if (forceRTL) {
                 dir = 'rtl';
             } else {
-                const firstChar = (el.textContent || '').replace(ZERO_WIDTH, '').match(STRONG_CHAR);
-                if (firstChar) dir = ARABIC_CHAR.test(firstChar[0]) ? 'rtl' : 'ltr';
+                const text = (el.textContent || '').replace(ZERO_WIDTH, '').trim();
+                if (text) dir = isRtl(text) ? 'rtl' : 'ltr';
             }
             setDir(el, dir);
         });
@@ -75,7 +110,6 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
         });
     }
 
-    // Runs fn at most once per 400ms after DOM changes, typing or focus.
     function watch(fn) {
         let timer = null;
         const schedule = () => {
@@ -99,7 +133,6 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
         }).observe(document.body, { childList: true, subtree: true, characterData: true });
     }
 
-    // Alt+R (⌥R on macOS). Cmd/Ctrl are excluded so ⌥⌘R (VS Code's regex toggle) and AltGr keep working.
     function onToggleShortcut(fn) {
         document.addEventListener('keydown', (e) => {
             if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyR') {
@@ -109,5 +142,5 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
         });
     }
 
-    return { updateDir, watch, onToggleShortcut };
+    return { updateDir, watch, onToggleShortcut, isRtl };
 })();
