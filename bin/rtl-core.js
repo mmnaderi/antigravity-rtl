@@ -13,13 +13,14 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
         [data-testid="user-input-step"] p, [data-testid="user-input-step"] li, [data-testid="user-input-step"] .whitespace-pre-wrap,
         [data-testid="conversation-view"] p, [data-testid="conversation-view"] li, [data-testid="conversation-view"] ul, [data-testid="conversation-view"] ol,
         [data-testid="conversation-view"] h1, [data-testid="conversation-view"] h2, [data-testid="conversation-view"] h3, [data-testid="conversation-view"] h4, [data-testid="conversation-view"] h5, [data-testid="conversation-view"] h6,
-        .prose pre, .markdown-body pre, [data-testid="chat-message"] pre, [data-testid="conversation-view"] pre,
+        [data-markdown-root] pre, .prose pre, .markdown-body pre, [data-testid="chat-message"] pre, [data-testid="conversation-view"] pre,
         div:has(> [role="radiogroup"]),
         label[for^="ask-opt-"]
     `;
 
     const INPUTS = '[contenteditable="true"] p, [contenteditable="true"], textarea[data-testid="ask-question-writein"]';
     const EXCLUDE = '.monaco-editor, .terminal, .xterm';
+    const PREVIEW = '[data-testid="markdown-code-block-preview"]';
 
     // Direction from the first strong letter: cheap, so it can run on every DOM change.
     function isRtl(text) {
@@ -67,7 +68,7 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
                 lang = (lang || '').toLowerCase();
                 const isTextOrMd = !lang || ['markdown', 'md', 'text', 'txt', 'plaintext'].includes(lang);
 
-                const contentEl = (el.querySelector ? el.querySelector('.code-block, code') : null) || el;
+                const contentEl = (el.querySelector ? el.querySelector('[data-testid="markdown-code-block-preview"] :is(p, li, h1, h2, h3, h4, h5, h6, blockquote), .code-block, code') : null) || el;
                 const text = (contentEl.textContent || '').replace(ZERO_WIDTH, '').trim();
                 if (isTextOrMd && isRtl(text)) {
                     setDir(el, 'rtl');
@@ -77,7 +78,8 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
                 return;
             }
 
-            if (el.tagName === 'CODE' || el.closest('pre')) return;
+            // Rendered markdown previews live inside a pre but are prose, not code.
+            if (el.tagName === 'CODE' || (el.closest('pre') && !el.closest(PREVIEW))) return;
 
             // Preserve table host container geometry (prevent margin-inline/bleed distortion)
             const isTableHost = (typeof el.className === 'string' && el.className.includes('md-table-host')) || (typeof el.closest === 'function' && el.closest('.md-table-host'));

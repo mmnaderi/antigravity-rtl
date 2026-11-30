@@ -139,7 +139,7 @@
                 lang = (lang || '').toLowerCase();
                 const isTextOrMd = !lang || ['markdown', 'md', 'text', 'txt', 'plaintext'].includes(lang);
 
-                const contentEl = (el.querySelector ? el.querySelector('.code-block, code') : null) || el;
+                const contentEl = (el.querySelector ? el.querySelector('[data-testid="markdown-code-block-preview"] :is(p, li, h1, h2, h3, h4, h5, h6, blockquote), .code-block, code') : null) || el;
                 const text = (contentEl.textContent || '').replace(/[\u200B-\u200F\uFEFF]/g, '').trim();
                 if (isTextOrMd && isRtl(text)) {
                     setDir(el, isRTL ? 'rtl' : 'ltr');
