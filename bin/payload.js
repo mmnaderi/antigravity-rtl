@@ -440,9 +440,11 @@ if (!win.__antigravityRtlHooked) {
                         :root, :host, html, body {
                             font-family: \${faFontName}, \${enFontStr}, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji" !important;
                         }
-                        [dir="rtl"], [dir="rtl"] *:not(pre):not(code),
-                        .prose, .prose *, [data-testid="chat-message"], [data-testid="chat-message"] *,
-                        .markdown-body, .markdown-body *, .leading-relaxed, .leading-relaxed *,
+                        [dir="rtl"], [dir="rtl"] *:not(pre):not(code):not(.katex):not(.katex *):not(mjx-container):not(mjx-container *):not(math):not(math *),
+                        .prose:not(.katex):not(mjx-container), .prose *:not(pre):not(code):not(.katex):not(.katex *):not(mjx-container):not(mjx-container *):not(math):not(math *),
+                        [data-testid="chat-message"]:not(.katex):not(mjx-container), [data-testid="chat-message"] *:not(pre):not(code):not(.katex):not(.katex *):not(mjx-container):not(mjx-container *):not(math):not(math *),
+                        .markdown-body:not(.katex):not(mjx-container), .markdown-body *:not(pre):not(code):not(.katex):not(.katex *):not(mjx-container):not(mjx-container *):not(math):not(math *),
+                        .leading-relaxed:not(.katex):not(mjx-container), .leading-relaxed *:not(pre):not(code):not(.katex):not(.katex *):not(mjx-container):not(mjx-container *):not(math):not(math *),
                         [contenteditable="true"], [contenteditable="true"] *, [data-lexical-text="true"],
                         label[for^="ask-opt-"], textarea[data-testid="ask-question-writein"] {
                             font-family: \${faFontName}, \${enFontStr}, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji" !important;
