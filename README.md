@@ -42,6 +42,8 @@ Follow the steps for your operating system. Node.js **22.12 or newer** is requir
 
 > **Before running the patch:** Close Antigravity / Antigravity IDE if open.
 
+Antigravity updates replace patched app files. After updating Antigravity, run `npx antigravity-rtl --app` again and restart the app.
+
 ### macOS
 
 1. Node.js must be installed (`brew install node` or from [nodejs.org](https://nodejs.org/)).
