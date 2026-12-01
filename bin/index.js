@@ -36,7 +36,7 @@ import {
     isWatcherInstalled
 } from './watcher.js';
 
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -80,8 +80,8 @@ async function promptForStar() {
             });
             if (openRepo) {
                 const repoUrl = 'https://github.com/mmnaderi/antigravity-rtl';
-                const openCmd = process.platform === 'darwin' ? `open "${repoUrl}"` : process.platform === 'win32' ? `start "" "${repoUrl}"` : `xdg-open "${repoUrl}"`;
-                exec(openCmd);
+                const [openBin, openArgs] = process.platform === 'darwin' ? ['open', [repoUrl]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', repoUrl]] : ['xdg-open', [repoUrl]];
+                execFile(openBin, openArgs);
                 console.log('\n  ' + green('✨ Thank you so much for your support! Enjoy RTL in Antigravity!\n'));
             }
         } catch (_) {}
@@ -196,8 +196,8 @@ function installBrowserExtension() {
     console.log('In Chrome or Arc: open the extensions page, turn on Developer Mode,');
     console.log('then Load unpacked and choose the folder above. Reload the remote tab.');
     console.log(yellow('Browser settings are stored in the extension, separate from ~/.antigravity-rtl.json.\n'));
-    const openCmd = process.platform === 'darwin' ? `open "${dest}"` : process.platform === 'win32' ? `explorer "${dest}"` : `xdg-open "${dest}"`;
-    exec(openCmd, () => {});
+    const [openBin, openArgs] = process.platform === 'darwin' ? ['open', [dest]] : process.platform === 'win32' ? ['explorer', [dest]] : ['xdg-open', [dest]];
+    execFile(openBin, openArgs, () => {});
 }
 
 if (args.includes('--browser')) {
