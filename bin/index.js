@@ -4,7 +4,6 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import picocolors from 'picocolors';
-import prompts from 'prompts';
 
 import {
     patchApp,
@@ -35,57 +34,26 @@ import {
     uninstallWatcher,
     isWatcherInstalled
 } from './watcher.js';
+import { log, intro, outro, note, ask, confirm, select, multiselect } from './ui.js';
 
 import { execFile } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const { cyan, bold, blue, green, yellow, red } = picocolors;
+const { dim, green, red, bold } = picocolors;
 
 const pkgPath = path.join(__dirname, '..', 'package.json');
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 
 async function promptForStar() {
-    const width = 60;
-    const pad = (content, len) => content + ' '.repeat(Math.max(0, width - len));
-    const yellowCol = '\x1b[38;2;255;190;11m';
-    const goldCol = '\x1b[38;2;255;215;0m';
-    const cyanCol = '\x1b[38;2;56;189;248m';
-    const reset = '\x1b[0m';
-    const boldText = '\x1b[1m';
-    const dimText = '\x1b[2m';
-
-    const lines = [
-        pad(`  ${boldText}${goldCol}WAS ANTIGRAVITY RTL HELPFUL TO YOU?${reset}`, 37),
-        pad('', 0),
-        pad(`  ${dimText}If this tool made your workflow easier, consider giving${reset}`, 57),
-        pad(`  ${dimText}a star on GitHub to support ongoing updates!${reset}`, 46),
-        pad('', 0),
-        pad(`  ${cyanCol}${boldText}GitHub:${reset} ${cyanCol}\x1b[4mhttps://github.com/mmnaderi/antigravity-rtl${reset}`, 53)
-    ];
-
-    console.log('\n  ' + yellowCol + '╭' + '─'.repeat(width) + '╮' + reset);
-    for (const line of lines) {
-        console.log('  ' + yellowCol + '│' + reset + line + yellowCol + '│' + reset);
+    const repoUrl = 'https://github.com/mmnaderi/antigravity-rtl';
+    if (!process.stdout.isTTY) return log.message(dim(`Like it? Star it on GitHub: ${repoUrl}`));
+    const openRepo = await ask(confirm({ message: 'Enjoying Antigravity RTL? Open GitHub to give it a ★?' }));
+    if (openRepo) {
+        const [openBin, openArgs] = process.platform === 'darwin' ? ['open', [repoUrl]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', repoUrl]] : ['xdg-open', [repoUrl]];
+        execFile(openBin, openArgs);
     }
-    console.log('  ' + yellowCol + '╰' + '─'.repeat(width) + '╯' + reset + '\n');
-
-    if (process.stdout.isTTY) {
-        try {
-            const { openRepo } = await prompts({
-                type: 'confirm',
-                name: 'openRepo',
-                message: 'Was Antigravity RTL helpful? Open GitHub to star the repo?',
-                initial: true
-            });
-            if (openRepo) {
-                const repoUrl = 'https://github.com/mmnaderi/antigravity-rtl';
-                const [openBin, openArgs] = process.platform === 'darwin' ? ['open', [repoUrl]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', repoUrl]] : ['xdg-open', [repoUrl]];
-                execFile(openBin, openArgs);
-                console.log('\n  ' + green('✨ Thank you so much for your support! Enjoy RTL in Antigravity!\n'));
-            }
-        } catch (_) {}
-    }
+    if (openRepo) log.success('Thank you for the support!');
 }
 
 // "Antigravity RTL" rendered once with figlet's RubiFont.
@@ -191,11 +159,14 @@ function installBrowserExtension() {
     fs.copyFileSync(path.join(extDir, 'manifest.json'), path.join(dest, 'manifest.json'));
     fs.copyFileSync(path.join(__dirname, 'remote-client.js'), path.join(dest, 'content.js'));
     fs.copyFileSync(path.join(__dirname, 'Vazirmatn-Variable.woff2'), path.join(dest, 'Vazirmatn-Variable.woff2'));
-    console.log(green(`\nRemote Control extension ready:\n  ${dest}\n`));
-    console.log('The remote UI is a cross-origin iframe, so the desktop patch cannot reach it.');
-    console.log('In Chrome or Arc: open the extensions page, turn on Developer Mode,');
-    console.log('then Load unpacked and choose the folder above. Reload the remote tab.');
-    console.log(yellow('Browser settings are stored in the extension, separate from ~/.antigravity-rtl.json.\n'));
+    note([
+        dest,
+        '',
+        'The remote UI is a cross-origin iframe, so the desktop patch cannot reach it.',
+        'In Chrome or Arc: open the extensions page, turn on Developer Mode,',
+        'then Load unpacked and choose the folder above. Reload the remote tab.',
+        dim('Browser settings live in the extension, separate from ~/.antigravity-rtl.json.')
+    ].join('\n'), 'Remote Control extension ready');
     const [openBin, openArgs] = process.platform === 'darwin' ? ['open', [dest]] : process.platform === 'win32' ? ['explorer', [dest]] : ['xdg-open', [dest]];
     execFile(openBin, openArgs, () => {});
 }
@@ -247,6 +218,7 @@ const TARGETS = [
         id: 'app',
         group: 'antigravity',
         name: 'Antigravity (Standalone App)',
+        short: 'Antigravity',
         detect: detectAppAsarPath,
         promptPath: getAppAsarPath,
         hasBackup: hasAppBackup,
@@ -257,6 +229,7 @@ const TARGETS = [
         id: 'ide',
         group: 'antigravity',
         name: 'Antigravity IDE',
+        short: 'Antigravity IDE',
         detect: detectIdeAppPath,
         promptPath: getIdeAppPath,
         hasBackup: hasIdeBackup,
@@ -267,6 +240,7 @@ const TARGETS = [
         id: 'freebuff',
         group: 'freebuff',
         name: 'Freebuff Desktop',
+        short: 'Freebuff',
         detect: detectFreebuffAsarPath,
         promptPath: getFreebuffAsarPath,
         hasBackup: hasFreebuffBackup,
@@ -277,39 +251,38 @@ const TARGETS = [
 
 async function main() {
     const verb = isRestore ? 'restore' : 'patch';
+    intro(isRestore ? 'Restore' : 'Patch');
     // Remove the watcher first: a running one would re-patch what we restore.
     if (isRestore && targetArg !== 'freebuff') uninstallWatcher({ silent: true });
-    const runTarget = (t, p, o) => (isRestore ? t.restore(p, o) : t.patch(p, o));
-    let ok = false;
-    let patchedAntigravity = false;
+    const results = [];
+    const run = async (t, p, o) => {
+        const done = await (isRestore ? t.restore(p, o) : t.patch(p, o));
+        results.push({ t, ok: done });
+        return done;
+    };
+    const byId = id => TARGETS.find(x => x.id === id);
 
     if (targetArg === 'freebuff') {
-        const t = TARGETS.find(x => x.id === 'freebuff');
+        const t = byId('freebuff');
         let targetPath;
         if (customPath) {
             targetPath = resolveFreebuffAsarPath(customPath);
             if (!targetPath) {
-                console.error(red(`\n✖ Could not find Freebuff app.asar at "${customPath}". Aborting.\n`));
+                log.error(`Could not find Freebuff app.asar at "${customPath}". Aborting.`);
                 process.exit(1);
             }
         } else {
             targetPath = await t.promptPath();
         }
-        ok = await runTarget(t, targetPath);
+        await run(t, targetPath);
     } else if (customPath) {
         const ideDir = resolveIdeAppDir(customPath);
-        if (forceIde || ideDir) {
-            ok = await (isRestore ? restoreIde : patchIde)(ideDir || customPath);
-        } else {
-            ok = await (isRestore ? restoreApp : patchApp)(customPath);
-        }
-        patchedAntigravity = ok;
+        if (forceIde || ideDir) await run(byId('ide'), ideDir || customPath);
+        else await run(byId('app'), customPath);
     } else if (forceApp && !forceIde) {
-        ok = await (isRestore ? restoreApp : patchApp)(await getAppAsarPath());
-        patchedAntigravity = ok;
+        await run(byId('app'), await getAppAsarPath());
     } else if (forceIde && !forceApp) {
-        ok = await (isRestore ? restoreIde : patchIde)(await getIdeAppPath());
-        patchedAntigravity = ok;
+        await run(byId('ide'), await getIdeAppPath());
     } else {
         const pool = targetArg ? TARGETS.filter(t => t.group === targetArg) : TARGETS;
         const detected = pool
@@ -320,80 +293,93 @@ async function main() {
             .filter(Boolean);
 
         if (detected.length === 0) {
-            console.log(yellow('⚠ Could not automatically locate any supported application.'));
-            const { pickedId } = await prompts({
-                type: 'select',
-                name: 'pickedId',
+            log.warn('Could not automatically locate any supported application.');
+            const pickedId = await ask(select({
                 message: `Which application would you like to ${verb}?`,
-                choices: pool.map(t => ({ title: t.name, value: t.id })),
-                initial: 0
-            });
-            if (!pickedId) process.exit(0);
-            const picked = pool.find(t => t.id === pickedId);
-            ok = await runTarget(picked, await picked.promptPath());
-            if (ok && picked.group === 'antigravity') patchedAntigravity = true;
+                options: pool.map(t => ({ label: t.name, value: t.id }))
+            }));
+            const picked = byId(pickedId);
+            await run(picked, await picked.promptPath());
         } else {
             let selected = detected.filter(d => !isRestore || d.hasBackup);
             if (selected.length === 0) {
-                console.log(yellow('⚠ No backup files found to restore for detected application(s).\n'));
+                log.warn('No backup files found to restore for detected application(s).');
+                outro('Nothing to restore.');
                 return;
             }
 
             if (selected.length > 1 && process.stdout.isTTY) {
-                const { chosen } = await prompts({
-                    type: 'multiselect',
-                    name: 'chosen',
+                const chosen = await ask(multiselect({
                     message: `Select application(s) to ${verb}:`,
-                    choices: selected.map((d, i) => ({ title: d.target.name, value: i, selected: true })),
-                    hint: 'Space to toggle, Enter to confirm',
-                    min: 1
-                });
-                if (!chosen || chosen.length === 0) process.exit(0);
-                selected = chosen.map(i => selected[i]);
+                    options: selected.map((d, i) => ({ label: d.target.name, value: i })),
+                    initialValues: selected.map((_, i) => i)
+                }));
+                selected = [...chosen].sort((a, b) => a - b).map(i => selected[i]);
             }
 
             const multi = selected.length > 1;
-            if (multi && !isRestore) {
-                console.log(bold(cyan(`ℹ Patching ${selected.length} applications...\n`)));
-            }
-            for (const [i, item] of selected.entries()) {
-                if (isRestore) console.log(blue(`ℹ Found backup for ${item.target.name}. Restoring...`));
-                else if (multi) console.log(bold(`${i ? '\n' : ''}--- ${i + 1}/${selected.length}: ${item.target.name} ---`));
-                else console.log(blue(`ℹ Found ${item.target.name}. Patching...\n`));
-                if (await runTarget(item.target, item.path, { exitOnError: !multi })) {
-                    ok = true;
-                    if (item.target.group === 'antigravity') patchedAntigravity = true;
-                }
-            }
-            if (multi && ok && !isRestore) {
-                console.log(bold(green('\n✨ Done! Please restart your application(s) to enjoy RTL.\n')));
-            }
+            for (const item of selected) await run(item.target, item.path, { exitOnError: !multi });
         }
     }
 
-    if (ok && !isRestore) {
-        if (patchedAntigravity) {
-            console.log(cyan('\nRemote Control in the browser is separate. Set it up with: npx antigravity-rtl --browser\n'));
-            await offerWatcher();
-        }
-        await promptForStar();
+    const okApps = results.filter(r => r.ok).map(r => r.t);
+    if (results.length > 1) {
+        note(results.map(r => `${r.ok ? green('✔') : red('✖')} ${r.t.name}`).join('\n'), 'Summary');
     }
+    if (okApps.length === 0) return outro('Nothing changed.');
+    if (isRestore) return outro('Done.');
+
+    const patchedAntigravity = okApps.some(t => t.group === 'antigravity');
+    if (patchedAntigravity) {
+        await offerWatcher();
+        await offerBrowser();
+    }
+    await promptForStar();
+    outro(`Done! Restart ${okApps.map(t => t.short).join(', ')} to see RTL ✨`);
 }
 
-// Asks once per patch; the watcher is never installed without a yes.
+function showWatcherOn() {
+    note([
+        `${green('●')} ${bold('On')}  ${dim('·')} re-patches by itself after Antigravity updates`,
+        dim('Change it on any run, or: npx antigravity-rtl --uninstall-watcher')
+    ].join('\n'), 'Auto re-patch');
+}
+
+async function offerBrowser() {
+    if (!process.stdout.isTTY) return;
+    const want = await ask(confirm({
+        message: 'Use Antigravity Remote Control in Chrome or Arc? Set up RTL there too?',
+        active: 'Yes, set up the extension',
+        inactive: 'No',
+        initialValue: false
+    }));
+    if (want) installBrowserExtension();
+    else log.message(dim('Set it up later with: npx antigravity-rtl --browser'));
+}
+
+// Asked on every patch, starting from the current state; nothing changes unless the answer does.
 async function offerWatcher() {
-    if (args.includes('--no-watcher') || !process.stdout.isTTY || isWatcherInstalled()) return;
-    const { install } = await prompts({
-        type: 'confirm',
-        name: 'install',
-        message: 'Re-apply the patch automatically after Antigravity updates? (installs a small background service)',
-        initial: false
-    });
-    if (install) installWatcher();
-    else console.log(cyan('You can turn it on later with: npx antigravity-rtl --install-watcher\n'));
+    if (args.includes('--no-watcher')) return;
+    const installed = isWatcherInstalled();
+    if (!process.stdout.isTTY) return installed && showWatcherOn();
+    const wantOn = await ask(select({
+        message: 'Auto re-patch after Antigravity updates',
+        options: [
+            { value: true, label: 'On', hint: 'a small background service re-applies the patch' },
+            { value: false, label: 'Off', hint: 'run this tool again after each update' }
+        ],
+        initialValue: installed
+    }));
+    if (wantOn === installed) return installed && showWatcherOn();
+    if (!wantOn) {
+        uninstallWatcher({ silent: true });
+        return log.info('Auto re-patch is off.');
+    }
+    if (installWatcher({ silent: true })) showWatcherOn();
+    else log.error('Could not install the watcher. Run it alone to see why: npx antigravity-rtl --install-watcher');
 }
 
 main().catch(e => {
-    console.error('\n✖ An unexpected error occurred:', e.message);
+    log.error(`An unexpected error occurred: ${e.message}`);
     process.exit(1);
 });

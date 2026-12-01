@@ -4,6 +4,7 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 import { exec, execSync, spawn } from 'child_process';
 import picocolors from 'picocolors';
+import { log } from './ui.js';
 import { detectAppAsarPath, patchApp, isAppPatched } from './patch-app.js';
 import { detectIdeAppPath, patchIde, isIdePatched } from './patch-ide.js';
 
@@ -232,7 +233,7 @@ export async function runWatcher({ watchApp = null, watchIde = null, appAsar = n
 
 export function installWatcher({ silent = false, targets = null } = {}) {
     const platform = os.platform();
-    if (!silent) console.log(bold(cyan('⚙ Configuring Auto-Update Watcher for system startup...\n')));
+    if (!silent) log.step('Setting up the auto re-patch watcher...');
 
     // Stop existing instance before setting up new service
     stopRunningWatcher();
@@ -259,12 +260,11 @@ export function installWatcher({ silent = false, targets = null } = {}) {
             });
             child.unref();
             if (!silent) {
-                console.log(green('✔ Auto-Update Watcher enabled for system startup!'));
-                console.log(cyan('  Antigravity RTL will now automatically re-patch after application updates.\n'));
+                log.success('Watcher is on. Antigravity RTL will re-patch after app updates.');
             }
             return true;
         } catch (e) {
-            if (!silent) console.error(red(`✖ Failed to register startup key: ${e.message}`));
+            if (!silent) log.error(`Failed to register startup key: ${e.message}`);
             return false;
         }
     } else if (platform === 'darwin') {
@@ -304,10 +304,10 @@ export function installWatcher({ silent = false, targets = null } = {}) {
         fs.writeFileSync(plistPath, plist, 'utf8');
         try {
             execSync(`launchctl load -w "${plistPath}"`, { stdio: 'ignore' });
-            if (!silent) console.log(green('✔ macOS LaunchAgent installed and loaded successfully!'));
+            if (!silent) log.success('Watcher is on. Antigravity RTL will re-patch after app updates.');
             return true;
         } catch (e) {
-            if (!silent) console.error(red(`✖ Failed to load LaunchAgent: ${e.message}`));
+            if (!silent) log.error(`Failed to load LaunchAgent: ${e.message}`);
             return false;
         }
     } else {
@@ -331,10 +331,10 @@ WantedBy=default.target`;
         fs.writeFileSync(servicePath, service, 'utf8');
         try {
             execSync('systemctl --user daemon-reload && systemctl --user enable --now antigravity-rtl.service', { stdio: 'ignore' });
-            if (!silent) console.log(green('✔ systemd user service installed and started successfully!'));
+            if (!silent) log.success('Watcher is on. Antigravity RTL will re-patch after app updates.');
             return true;
         } catch (e) {
-            if (!silent) console.error(red(`✖ Failed to enable systemd service: ${e.message}`));
+            if (!silent) log.error(`Failed to enable systemd service: ${e.message}`);
             return false;
         }
     }
@@ -342,7 +342,7 @@ WantedBy=default.target`;
 
 export function uninstallWatcher({ silent = false } = {}) {
     const platform = os.platform();
-    if (!silent) console.log(bold(yellow('⚙ Removing Auto-Update Watcher...\n')));
+    if (!silent) log.step('Removing the auto re-patch watcher...');
 
     // Stop any running watcher process
     stopRunningWatcher();
@@ -351,20 +351,20 @@ export function uninstallWatcher({ silent = false } = {}) {
         try {
             execSync('reg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "AntigravityRtlWatcher" /f', { stdio: 'ignore' });
         } catch (_) {}
-        if (!silent) console.log(green('✔ Startup registration removed for Windows.'));
+        if (!silent) log.success('Startup registration removed for Windows.');
     } else if (platform === 'darwin') {
         const plistPath = PLIST_PATH;
         if (fs.existsSync(plistPath)) {
             try { execSync(`launchctl unload "${plistPath}"`, { stdio: 'ignore' }); } catch (_) {}
             fs.unlinkSync(plistPath);
         }
-        if (!silent) console.log(green('✔ LaunchAgent removed for macOS.'));
+        if (!silent) log.success('LaunchAgent removed for macOS.');
     } else {
         const servicePath = SERVICE_PATH;
         if (fs.existsSync(servicePath)) {
             try { execSync('systemctl --user disable --now antigravity-rtl.service', { stdio: 'ignore' }); } catch (_) {}
             fs.unlinkSync(servicePath);
         }
-        if (!silent) console.log(green('✔ systemd service removed for Linux.'));
+        if (!silent) log.success('systemd service removed for Linux.');
     }
 }

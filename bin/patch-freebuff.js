@@ -2,14 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import picocolors from 'picocolors';
-import ora from 'ora';
-import prompts from 'prompts';
+import { log, spin, ask, text, permissionHint } from './ui.js';
 import * as asar from '@electron/asar';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const { blue, green, red, yellow } = picocolors;
 
 const ENTRY_FILE = 'electron/main.cjs';
 const HOOK_REQUIRE = "require('./antigravity-rtl-freebuff.cjs');";
@@ -81,21 +78,16 @@ export function hasFreebuffBackup(asarPath) {
 export async function getFreebuffAsarPath() {
     const detected = detectFreebuffAsarPath();
     if (detected) {
-        console.log(blue('ℹ Found Freebuff installation at:'));
-        console.log(`  ${detected}\n`);
+        log.info(`Found Freebuff at\n${detected}`);
         return detected;
     }
 
-    console.log(yellow('⚠ Could not find Freebuff at default location.'));
-    const response = await prompts({
-        type: 'text',
-        name: 'customPath',
-        message: 'Please enter the path to Freebuff.app or its app.asar:'
-    });
+    log.warn('Could not find Freebuff at default location.');
+    const customPath = await ask(text({ message: 'Please enter the path to Freebuff.app or its app.asar:' }));
 
-    const resolved = resolveFreebuffAsarPath(response.customPath);
+    const resolved = resolveFreebuffAsarPath(customPath);
     if (!resolved) {
-        console.error(red('\n✖ Invalid Freebuff path. Aborting.\n'));
+        log.error('Invalid Freebuff path. Aborting.');
         process.exit(1);
     }
     return resolved;
@@ -104,11 +96,11 @@ export async function getFreebuffAsarPath() {
 export async function restoreFreebuff(asarPath, { exitOnError = true } = {}) {
     const backupPath = asarPath + '.bak';
     if (!fs.existsSync(backupPath)) {
-        console.error(red('✖ No backup found for Freebuff to restore.\n'));
+        log.error('No backup found for Freebuff to restore.');
         if (exitOnError) process.exit(1);
         return false;
     }
-    const spinner = ora('Restoring original Freebuff app.asar...').start();
+    const spinner = spin('Restoring original Freebuff app.asar...');
     try {
         if (readMain(backupPath).includes(HOOK_REQUIRE)) {
             spinner.fail('The backup is itself patched, so restoring would not remove RTL. Run the patcher once to rebuild a clean backup, or reinstall Freebuff.\n');
@@ -122,7 +114,7 @@ export async function restoreFreebuff(asarPath, { exitOnError = true } = {}) {
         return true;
     } catch (e) {
         spinner.fail('Failed to restore Freebuff.');
-        console.error(red(e.message));
+        log.error(e.message);
         if (exitOnError) process.exit(1);
         return false;
     }
@@ -131,7 +123,7 @@ export async function restoreFreebuff(asarPath, { exitOnError = true } = {}) {
 export async function patchFreebuff(asarPath, { exitOnError = true } = {}) {
     const backupPath = asarPath + '.bak';
     const extractDir = path.join(path.dirname(asarPath), 'freebuff-extracted-rtl-temp');
-    const spinner = ora('Checking permissions and backing up Freebuff...').start();
+    const spinner = spin('Checking permissions and backing up Freebuff...');
     let failLabel = 'Permission Denied.';
     try {
         fs.accessSync(path.dirname(asarPath), fs.constants.W_OK);
@@ -189,25 +181,14 @@ export async function patchFreebuff(asarPath, { exitOnError = true } = {}) {
         await asar.createPackage(extractDir, asarPath);
         asar.uncache(asarPath);
         spinner.succeed('Successfully patched Freebuff!');
-        console.log(green('\n✨ RTL Features have been enabled for Freebuff Desktop.'));
-        console.log(green('✨ Please restart Freebuff to see the changes.\n'));
         return true;
     } catch (e) {
         spinner.fail(failLabel);
         if (failLabel === 'Permission Denied.') {
-            console.error(red('\nSystem Error: ' + e.message));
-            if (os.platform() === 'win32') {
-                console.error(yellow('\nPlease run your terminal (PowerShell/CMD) as Administrator and try again.\n'));
-            } else if (os.platform() === 'darwin') {
-                console.error(yellow('\nPlease ensure you run this command with sudo.'));
-                console.error(yellow('If you are using sudo, macOS requires your terminal to have "App Management" permission.'));
-                console.error(yellow('Go to: System Settings > Privacy & Security > App Management'));
-                console.error(yellow('And enable the toggle for your terminal, then try again.\n'));
-            } else {
-                console.error(yellow('\nPlease run this command with sudo.\n'));
-            }
+            log.error(e.message);
+            log.warn(permissionHint(e));
         } else {
-            console.error(red(/electron\/main\.cjs/.test(e.message)
+            log.error((/electron\/main\.cjs/.test(e.message)
                 ? 'electron/main.cjs not found in ASAR. Unsupported Freebuff version.'
                 : e.message));
         }

@@ -2,13 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import picocolors from 'picocolors';
-import ora from 'ora';
-import prompts from 'prompts';
+import { log, spin, ask, text, permissionHint } from './ui.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const { blue, green, red, yellow } = picocolors;
 
 const HOOK_IMPORT = "import './antigravity-rtl-main.js';";
 const FONT_SRC_DATA = /font-src[^;]*\bdata:/;
@@ -120,26 +117,21 @@ export function hasIdeBackup(appDir) {
 export async function getIdeAppPath() {
     const detected = detectIdeAppPath();
     if (detected) {
-        console.log(blue(`ℹ Found Antigravity IDE installation at:`));
-        console.log(`  ${detected}\n`);
+        log.info(`Found Antigravity IDE at\n${detected}`);
         return detected;
     }
 
-    console.log(yellow(`⚠ Could not automatically find Antigravity IDE.`));
-    const response = await prompts({
-        type: 'text',
-        name: 'customPath',
-        message: 'Please enter the path to your Antigravity IDE directory:'
-    });
+    log.warn(`Could not automatically find Antigravity IDE.`);
+    const customPath = await ask(text({ message: 'Please enter the path to your Antigravity IDE directory:' }));
 
-    if (!response.customPath) {
-        console.error(red('\n✖ No path entered. Aborting.\n'));
+    if (!customPath) {
+        log.error('No path entered. Aborting.');
         process.exit(1);
     }
 
-    const resolved = resolveIdeAppDir(response.customPath);
+    const resolved = resolveIdeAppDir(customPath);
     if (!resolved) {
-        console.error(red(`\n✖ Could not find valid IDE resources in "${response.customPath}". Aborting.\n`));
+        log.error(`Could not find valid IDE resources in "${customPath}". Aborting.`);
         process.exit(1);
     }
 
@@ -150,12 +142,12 @@ export async function restoreIde(appDir, { exitOnError = true } = {}) {
     const { outDir, wbDir, mainJsPath, mainJsBak, workbenchHtml, workbenchHtmlBak, jetskiHtml, jetskiHtmlBak } = idePaths(appDir);
 
     if (!hasIdeBackup(appDir)) {
-        console.error(red('✖ No backup found to restore for Antigravity IDE.\n'));
+        log.error('No backup found to restore for Antigravity IDE.');
         if (exitOnError) process.exit(1);
         return false;
     }
 
-    const spinner = ora('Restoring original Antigravity IDE files...').start();
+    const spinner = spin('Restoring original Antigravity IDE files...');
     try {
         // Restore main.js
         if (fs.existsSync(mainJsBak)) {
@@ -195,7 +187,7 @@ export async function restoreIde(appDir, { exitOnError = true } = {}) {
         return true;
     } catch (e) {
         spinner.fail('Failed to restore Antigravity IDE.');
-        console.error(red(e.message));
+        log.error(e.message);
         if (exitOnError) process.exit(1);
         return false;
     }
@@ -204,7 +196,7 @@ export async function restoreIde(appDir, { exitOnError = true } = {}) {
 export async function patchIde(appDir, { exitOnError = true } = {}) {
     const { outDir, mainJsPath, mainJsBak, workbenchHtml, workbenchHtmlBak, jetskiHtml, jetskiHtmlBak } = idePaths(appDir);
 
-    const spinner = ora('Checking permissions and backing up IDE files...').start();
+    const spinner = spin('Checking permissions and backing up IDE files...');
     let failLabel = 'Permission Denied.';
     try {
         fs.accessSync(outDir, fs.constants.W_OK);
@@ -250,18 +242,14 @@ export async function patchIde(appDir, { exitOnError = true } = {}) {
         patchCspInFile(jetskiHtml);
 
         spinner.succeed('Successfully patched Antigravity IDE!');
-        console.log(green('\n✨ RTL Features have been enabled for Antigravity IDE.'));
-        console.log(green('✨ Please restart Antigravity IDE to see the changes.\n'));
         return true;
     } catch (e) {
         spinner.fail(failLabel);
         if (failLabel === 'Permission Denied.') {
-            console.error(red('\nSystem Error: ' + e.message));
-            console.error(yellow(os.platform() === 'win32'
-                ? '\nPlease run your terminal as Administrator and try again.\n'
-                : '\nPlease run this command with sudo.\n'));
+            log.error(e.message);
+            log.warn(permissionHint(e));
         } else {
-            console.error(red(e.message));
+            log.error(e.message);
         }
         if (exitOnError) process.exit(1);
         return false;
