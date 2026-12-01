@@ -34,6 +34,7 @@ import {
     uninstallWatcher,
     isWatcherInstalled
 } from './watcher.js';
+import { EXTERNAL_TOOLS, detectExternal, runExternal } from './registry.js';
 import { log, intro, outro, note, ask, confirm, select, multiselect } from './ui.js';
 
 import { execFile } from 'child_process';
@@ -246,16 +247,29 @@ const TARGETS = [
         hasBackup: hasFreebuffBackup,
         patch: patchFreebuff,
         restore: restoreFreebuff
-    }
+    },
+    ...EXTERNAL_TOOLS.map(tool => ({
+        id: tool.id,
+        group: 'external',
+        name: tool.name,
+        short: tool.short,
+        hint: `${tool.pkg} by @${tool.author}`,
+        detect: () => detectExternal(tool),
+        hasBackup: () => true, // the tool itself knows; it reports if there is nothing to restore
+        patch: () => runExternal(tool, 'patch'),
+        restore: () => runExternal(tool, 'restore'),
+        tool
+    }))
 ];
 
 async function main() {
     const verb = isRestore ? 'restore' : 'patch';
     intro(isRestore ? 'Restore' : 'Patch');
-    // Remove the watcher first: a running one would re-patch what we restore.
-    if (isRestore && targetArg !== 'freebuff') uninstallWatcher({ silent: true });
     const results = [];
     const run = async (t, p, o) => {
+        // A running watcher would re-patch the Antigravity app we restore.
+        if (isRestore && t.group === 'antigravity') uninstallWatcher({ silent: true });
+        if (t.tool) log.step(`${t.name} ${dim(`· ${t.tool[isRestore ? 'restore' : 'patch'].join(' ')} · by @${t.tool.author}`)}`);
         const done = await (isRestore ? t.restore(p, o) : t.patch(p, o));
         results.push({ t, ok: done });
         return done;
@@ -296,12 +310,13 @@ async function main() {
             log.warn('Could not automatically locate any supported application.');
             const pickedId = await ask(select({
                 message: `Which application would you like to ${verb}?`,
-                options: pool.map(t => ({ label: t.name, value: t.id }))
+                options: pool.filter(t => !t.tool).map(t => ({ label: t.name, value: t.id }))
             }));
             const picked = byId(pickedId);
             await run(picked, await picked.promptPath());
         } else {
-            let selected = detected.filter(d => !isRestore || d.hasBackup);
+            // Other authors' tools run only when someone picks them in a terminal.
+            let selected = detected.filter(d => (!isRestore || d.hasBackup) && (process.stdout.isTTY || !d.target.tool));
             if (selected.length === 0) {
                 log.warn('No backup files found to restore for detected application(s).');
                 outro('Nothing to restore.');
@@ -311,8 +326,9 @@ async function main() {
             if (selected.length > 1 && process.stdout.isTTY) {
                 const chosen = await ask(multiselect({
                     message: `Select application(s) to ${verb}:`,
-                    options: selected.map((d, i) => ({ label: d.target.name, value: i })),
-                    initialValues: selected.map((_, i) => i)
+                    options: selected.map((d, i) => ({ label: d.target.name, value: i, hint: d.target.hint })),
+                    // Other authors' tools start unticked: running one is always the user's pick.
+                    initialValues: selected.flatMap((d, i) => (d.target.tool ? [] : [i]))
                 }));
                 selected = [...chosen].sort((a, b) => a - b).map(i => selected[i]);
             }

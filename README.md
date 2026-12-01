@@ -98,7 +98,7 @@ Remote Control opens this UI in the browser, inside a cross-origin iframe. The d
 
 Antigravity automatically updates in the background, which replaces core files (`app.asar` or IDE workbench assets) with unpatched upstream builds.
 
-**Opt-in**: after patching Antigravity, the CLI asks whether to install the watcher. You can also turn it on any time:
+**Opt-in**: every time you patch Antigravity, the CLI asks **On** or **Off**, starting from the current state. You can also turn it on any time:
 ```bash
 npx antigravity-rtl --install-watcher
 ```
@@ -155,7 +155,9 @@ npx antigravity-rtl --restore
 
 ## AI Agents & Editors RTL Patches
 
-A curated list of community and official RTL & typography patches for AI coding agents, assistants, and developer tools:
+A curated list of community and official RTL & typography patches for AI coding agents, assistants, and developer tools.
+
+**One command for several apps:** `npx antigravity-rtl` also finds **ChatGPT, OpenCode, Qoder, DeepSeek Harness and Pi** on your machine and lists them in the picker (unticked). Pick one and it runs that app's own tool, made and kept by its author.
 
 | Tool / App | Patch Repository | Author | Description |
 | :--- | :--- | :--- | :--- |
@@ -163,8 +165,10 @@ A curated list of community and official RTL & typography patches for AI coding 
 | **Claude** | [`claude-desktop-rtl`](https://github.com/mmnaderi/claude-desktop-rtl) | [@mmnaderi](https://github.com/mmnaderi) | RTL and Persian typography patch for Claude Desktop |
 | **Comet** | [`comet-patch`](https://github.com/mmnaderi/comet-patch) | [@mmnaderi](https://github.com/mmnaderi) | Language-specific prompts and typography patch for Comet (macOS) |
 | **Cursor** | [`cursor-rtl`](https://github.com/mmnaderi/cursor-rtl) | [@mmnaderi](https://github.com/mmnaderi) | Smart RTL and Persian font patch for Cursor AI editor |
+| **DeepSeek Harness** | [`deepseek-rtl`](https://github.com/ramin-mahmoodi/deepseek-rtl) | [@ramin-mahmoodi](https://github.com/ramin-mahmoodi) | Persian & Arabic RTL plugin for the DeepSeek Harness Web UI |
 | **Hermes Agent** | [`hermes-persian-rtl`](https://github.com/mmnaderi/hermes-persian-rtl) | [@mmnaderi](https://github.com/mmnaderi) | Typography & smart RTL plugin for Hermes Agent Desktop |
 | **OpenCode** | [`opencode-rtl`](https://github.com/SMhdAsadi/opencode-rtl) | [@SMhdAsadi](https://github.com/SMhdAsadi) | Smart RTL patcher for OpenCode desktop app |
+| **Pi** | [`pi-rtl`](https://www.npmjs.com/package/pi-rtl) | co-parsa | RTL shaping and bidi for the Pi terminal agent |
 | **Qoder** | [`qoder-rtl`](https://github.com/Pezhm4n/qoder-rtl) | [@Pezhm4n](https://github.com/Pezhm4n) | RTL patcher for Qoder desktop chat |
 | **ZCode** | [`rtl-zcode`](https://github.com/Morteza-NW/rtl-zcode) | [@Morteza-NW](https://github.com/Morteza-NW) | Persian & Arabic RTL support for ZCode Desktop |
 | **Zed** | [`Zed-RTL`](https://github.com/AmirAliManzar/Zed-RTL) | [@AmirAliManzar](https://github.com/AmirAliManzar) | RTL text rendering and caret movement for Zed editor |
@@ -250,7 +254,7 @@ npx antigravity-rtl --restore
 
 Antigravity در پس‌زمینه خودش را آپدیت می‌کند و فایل‌های پچ‌شده را با نسخهٔ خام جایگزین می‌کند.
 
-**اختیاری**: بعد از پچ کردن Antigravity، برنامه می‌پرسد که واچر نصب شود یا نه. هر وقت هم بخواهید می‌توانید روشنش کنید:
+**اختیاری**: هر بار که Antigravity را پچ می‌کنید، برنامه می‌پرسد واچر **روشن** باشد یا **خاموش** (پیش‌فرض همان وضعیت فعلی است). هر وقت هم بخواهید می‌توانید روشنش کنید:
 ```bash
 npx antigravity-rtl --install-watcher
 ```
@@ -276,7 +280,9 @@ npx antigravity-rtl --watch
 
 ### پچ‌های RTL برای سایر دستیارها و ویرایشگرهای هوش مصنوعی
 
-فهرست ابزارها و پچ‌های جامعهٔ کاربری برای پشتیبانی از راست‌به‌چپ و تایپوگرافی در دستیارها و ابزارهای هوش مصنوعی:
+فهرست ابزارها و پچ‌های جامعهٔ کاربری برای پشتیبانی از راست‌به‌چپ و تایپوگرافی در دستیارها و ابزارهای هوش مصنوعی.
+
+**یک دستور برای چند برنامه:** `npx antigravity-rtl` برنامه‌های **ChatGPT، OpenCode، Qoder، DeepSeek Harness و Pi** را هم روی سیستم شما پیدا می‌کند و در فهرست انتخاب نشان می‌دهد (بدون تیک). اگر انتخابشان کنید، ابزار خود همان برنامه را اجرا می‌کند که نویسنده‌اش آن را ساخته و نگه می‌دارد.
 
 | ابزار / برنامه | ریپازیتوری پچ | توسعه‌دهنده | توضیحات |
 | :--- | :--- | :--- | :--- |
@@ -284,8 +290,10 @@ npx antigravity-rtl --watch
 | **Claude** | [`claude-desktop-rtl`](https://github.com/mmnaderi/claude-desktop-rtl) | [@mmnaderi](https://github.com/mmnaderi) | پشتیبانی از راست‌چین و فونت فارسی در Claude Desktop |
 | **Comet** | [`comet-patch`](https://github.com/mmnaderi/comet-patch) | [@mmnaderi](https://github.com/mmnaderi) | بهینه‌سازی پرامپت‌ها و اصلاح تایپوگرافی Comet در مک |
 | **Cursor** | [`cursor-rtl`](https://github.com/mmnaderi/cursor-rtl) | [@mmnaderi](https://github.com/mmnaderi) | پچ هوشمند راست‌چین و فونت فارسی برای ویرایشگر Cursor AI |
+| **DeepSeek Harness** | [`deepseek-rtl`](https://github.com/ramin-mahmoodi/deepseek-rtl) | [@ramin-mahmoodi](https://github.com/ramin-mahmoodi) | افزونهٔ راست‌چین فارسی و عربی برای رابط وب DeepSeek Harness |
 | **Hermes Agent** | [`hermes-persian-rtl`](https://github.com/mmnaderi/hermes-persian-rtl) | [@mmnaderi](https://github.com/mmnaderi) | افزونهٔ تایپوگرافی و RTL برای نسخه دسکتاپ Hermes Agent |
 | **OpenCode** | [`opencode-rtl`](https://github.com/SMhdAsadi/opencode-rtl) | [@SMhdAsadi](https://github.com/SMhdAsadi) | پچ هوشمند RTL برای برنامه دسکتاپ OpenCode |
+| **Pi** | [`pi-rtl`](https://www.npmjs.com/package/pi-rtl) | co-parsa | شکل‌دهی حروف و راست‌چین برای عامل ترمینالی Pi |
 | **Qoder** | [`qoder-rtl`](https://github.com/Pezhm4n/qoder-rtl) | [@Pezhm4n](https://github.com/Pezhm4n) | پچ راست‌چین‌سازی محیط چت دسکتاپ Qoder |
 | **ZCode** | [`rtl-zcode`](https://github.com/Morteza-NW/rtl-zcode) | [@Morteza-NW](https://github.com/Morteza-NW) | پشتیبانی هوشمند از راست‌چین و فونت فارسی در برنامه دسکتاپ ZCode |
 | **Zed** | [`Zed-RTL`](https://github.com/AmirAliManzar/Zed-RTL) | [@AmirAliManzar](https://github.com/AmirAliManzar) | اصلاح رندر متن راست‌چین و حرکت نشانگر در ادیتور Zed |
