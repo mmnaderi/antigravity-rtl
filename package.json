@@ -1,6 +1,6 @@
 {
   "name": "antigravity-rtl",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "A smart RTL (Right-to-Left) patcher with UI settings for Antigravity & Antigravity IDE.",
   "main": "./bin/index.js",
   "scripts": {
