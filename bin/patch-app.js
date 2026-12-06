@@ -10,6 +10,8 @@ const __dirname = path.dirname(__filename);
 
 const PATCH_START = '/* ANTIGRAVITY RTL PATCH */';
 const PATCH_END = '/* END ANTIGRAVITY RTL PATCH */';
+const BOOT_ENTRY = 'dist/antigravity-rtl-boot.js';
+const BOOT_MARKER = '/* ANTIGRAVITY RTL BOOTLOADER */';
 const DEFAULT_ANCHOR = 'void win.loadURL(url);';
 const ANCHOR_PATTERNS = [
     /void\s+loadHubWindowUrl\s*\([^;\n]+\);?/,
@@ -27,13 +29,79 @@ export function findAnchor(code) {
     return null;
 }
 
-function readUtils(asarFile) {
+function readAsarFile(asarFile, innerPath) {
     asar.uncache(asarFile);
-    return asar.extractFile(asarFile, 'dist/utils.js').toString('utf8');
+    return asar.extractFile(asarFile, innerPath).toString('utf8');
+}
+
+function readUtils(asarFile) {
+    return readAsarFile(asarFile, 'dist/utils.js');
+}
+
+function readPackageJson(asarFile) {
+    try {
+        return JSON.parse(readAsarFile(asarFile, 'package.json'));
+    } catch (_) {
+        return null;
+    }
+}
+
+function extractBootOriginalMain(bootCode) {
+    const match = bootCode.match(/\/\* ORIGINAL_MAIN:(.+?) \*\//);
+    return match ? match[1] : null;
+}
+
+export function buildBootWrapper(origMain) {
+    const core = fs.readFileSync(path.join(__dirname, 'rtl-core.js'), 'utf8');
+    const rawPayload = fs.readFileSync(path.join(__dirname, 'payload.js'), 'utf8')
+        .replace('__RTL_CORE__', () => JSON.stringify(core));
+
+    const startMarker = 'const __rtlWebContents = typeof getHubWebContents === \'function\' ? getHubWebContents(win) : win.webContents;';
+    const startIdx = rawPayload.indexOf(startMarker);
+    const endIdx = rawPayload.lastIndexOf('__LOAD_URL_CALL__');
+    if (startIdx === -1 || endIdx === -1) {
+        throw new Error('Failed to build RTL bootloader from payload.js.');
+    }
+    // Trim the outer `if (!win.__antigravityRtlHooked) { ... }` closing brace
+    let innerBody = rawPayload.slice(startIdx + startMarker.length, endIdx).trim();
+    if (innerBody.endsWith('}')) {
+        innerBody = innerBody.slice(0, -1).trimEnd();
+    }
+
+    const relOrig = path.posix.relative('dist', origMain.replace(/\\/g, '/').replace(/^\.\//, ''));
+    const requireTarget = relOrig.startsWith('.') ? relOrig : `./${relOrig}`;
+
+    return [
+        BOOT_MARKER,
+        `/* ORIGINAL_MAIN:${origMain} */`,
+        "'use strict';",
+        '(() => {',
+        '    try {',
+        "        const { app } = require('electron');",
+        '        function attachRtlToWebContents(__rtlWebContents) {',
+        '            if (!__rtlWebContents || __rtlWebContents.__antigravityRtlHooked) return;',
+        "            if (typeof __rtlWebContents.getType === 'function' && __rtlWebContents.getType() === 'webview') return;",
+        '            __rtlWebContents.__antigravityRtlHooked = true;',
+        innerBody,
+        '        }',
+        "        if (app && typeof app.on === 'function') {",
+        "            app.on('web-contents-created', (_event, contents) => {",
+        '                attachRtlToWebContents(contents);',
+        '            });',
+        '        }',
+        '    } catch (_) {}',
+        '})();',
+        `require(${JSON.stringify(requireTarget)});`,
+        ''
+    ].join('\n');
 }
 
 export function isAppPatched(asarFile) {
     if (!asarFile || !fs.existsSync(asarFile)) return false;
+    try {
+        const pkg = readPackageJson(asarFile);
+        if (pkg && pkg.main === BOOT_ENTRY) return true;
+    } catch (_) {}
     try {
         return readUtils(asarFile).includes(PATCH_START);
     } catch (_) {
@@ -109,7 +177,7 @@ export async function restoreApp(asarPath, { exitOnError = true } = {}) {
     }
     const spinner = spin('Restoring original Antigravity app.asar...');
     try {
-        if (readUtils(backupPath).includes(PATCH_START)) {
+        if (isAppPatched(backupPath)) {
             spinner.fail('The backup is itself patched, so restoring would not remove RTL. Run the patcher once to rebuild a clean backup, or reinstall Antigravity.\n');
             if (exitOnError) process.exit(1);
             return false;
@@ -136,20 +204,43 @@ export async function patchApp(asarPath, { exitOnError = true } = {}) {
         fs.accessSync(path.dirname(asarPath), fs.constants.W_OK);
 
         failLabel = 'Failed to read app.asar.';
-        const currentUtils = readUtils(asarPath);
-        const backupUtils = fs.existsSync(backupPath) ? readUtils(backupPath) : null;
-        let cleanUtils;
+        const currentPkg = readPackageJson(asarPath);
+        const hasBootPkg = Boolean(currentPkg && typeof currentPkg.main === 'string' && currentPkg.main.length > 0);
+        const backupIsClean = fs.existsSync(backupPath) && !isAppPatched(backupPath);
+        const currentlyPatched = isAppPatched(asarPath);
+
+        let cleanUtils = null;
+        let origMain = null;
         let repairBackup = false;
 
-        if (!currentUtils.includes(PATCH_START)) {
+        if (hasBootPkg) {
+            if (currentPkg.main === BOOT_ENTRY) {
+                const currentBoot = readAsarFile(asarPath, BOOT_ENTRY);
+                origMain = extractBootOriginalMain(currentBoot) || (backupIsClean ? readPackageJson(backupPath)?.main : null);
+                if (!origMain) throw new Error(LEGACY_PATCH_ERROR);
+            } else {
+                origMain = currentPkg.main;
+            }
+        }
+
+        let currentUtils = null;
+        try {
+            currentUtils = readUtils(asarPath);
+        } catch (_) {}
+
+        if (!currentlyPatched) {
             failLabel = 'Permission Denied.';
             fs.copyFileSync(asarPath, backupPath);
             asar.uncache(backupPath);
             cleanUtils = currentUtils;
         } else {
-            const backupIsClean = backupUtils !== null && !backupUtils.includes(PATCH_START);
-            cleanUtils = stripPatch(currentUtils) ?? (backupIsClean ? backupUtils : null);
-            if (cleanUtils === null) throw new Error(LEGACY_PATCH_ERROR);
+            if (currentUtils !== null && currentUtils.includes(PATCH_START)) {
+                const backupUtils = backupIsClean ? (() => { try { return readUtils(backupPath); } catch (_) { return null; } })() : null;
+                cleanUtils = stripPatch(currentUtils) ?? backupUtils;
+                if (cleanUtils === null) throw new Error(LEGACY_PATCH_ERROR);
+            } else {
+                cleanUtils = currentUtils;
+            }
             repairBackup = !backupIsClean;
             spinner.text = 'Updating existing RTL patch to latest version...';
         }
@@ -161,11 +252,21 @@ export async function patchApp(asarPath, { exitOnError = true } = {}) {
 
         const utilsPath = path.join(extractDir, 'dist', 'utils.js');
         const fontDest = path.join(extractDir, 'dist', 'Vazirmatn-Variable.woff2');
+        const bootDest = path.join(extractDir, BOOT_ENTRY);
+        const pkgPath = path.join(extractDir, 'package.json');
 
         if (repairBackup) {
             failLabel = 'Failed to rebuild clean backup.';
             spinner.text = 'Rebuilding clean backup...';
-            fs.writeFileSync(utilsPath, cleanUtils);
+            if (cleanUtils !== null && fs.existsSync(utilsPath)) {
+                fs.writeFileSync(utilsPath, cleanUtils);
+            }
+            if (hasBootPkg) {
+                const cleanPkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+                cleanPkg.main = origMain;
+                fs.writeFileSync(pkgPath, JSON.stringify(cleanPkg, null, 2) + '\n');
+            }
+            fs.rmSync(bootDest, { force: true });
             fs.rmSync(fontDest, { force: true });
             await asar.createPackage(extractDir, backupPath);
             asar.uncache(backupPath);
@@ -173,25 +274,37 @@ export async function patchApp(asarPath, { exitOnError = true } = {}) {
 
         failLabel = 'Injection failed.';
         spinner.text = 'Injecting RTL features...';
-        let utilsCode = cleanUtils;
 
-        const anchor = findAnchor(utilsCode);
-        if (!anchor) {
-            throw new Error('Injection anchor not found. The app version might be unsupported.');
+        if (hasBootPkg) {
+            if (cleanUtils !== null && currentUtils !== null && currentUtils.includes(PATCH_START) && fs.existsSync(utilsPath)) {
+                fs.writeFileSync(utilsPath, cleanUtils);
+            }
+            fs.mkdirSync(path.dirname(bootDest), { recursive: true });
+            fs.writeFileSync(bootDest, buildBootWrapper(origMain));
+            const nextPkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+            nextPkg.main = BOOT_ENTRY;
+            fs.writeFileSync(pkgPath, JSON.stringify(nextPkg, null, 2) + '\n');
+        } else {
+            let utilsCode = cleanUtils;
+            const anchor = findAnchor(utilsCode);
+            if (!anchor) {
+                throw new Error('Injection anchor not found. The app version might be unsupported.');
+            }
+
+            const core = fs.readFileSync(path.join(__dirname, 'rtl-core.js'), 'utf8');
+            const payload = fs.readFileSync(path.join(__dirname, 'payload.js'), 'utf8')
+                .replace('__RTL_CORE__', () => JSON.stringify(core))
+                .replace('__LOAD_URL_CALL__', () => anchor);
+            utilsCode = utilsCode.replace(anchor, () => `${payload.trimEnd()}\n${PATCH_END}`);
+            // Force-enable DevTools in packaged app
+            utilsCode = utilsCode.replace(
+                /devTools:\s*(?:!electron_1?\.app\.isPackaged|\(0,\s*debugConsole_1\.isDebugConsoleEnabled\)\(\))/g,
+                'devTools: true'
+            );
+            fs.writeFileSync(utilsPath, utilsCode);
         }
 
-        const core = fs.readFileSync(path.join(__dirname, 'rtl-core.js'), 'utf8');
-        const payload = fs.readFileSync(path.join(__dirname, 'payload.js'), 'utf8')
-            .replace('__RTL_CORE__', () => JSON.stringify(core))
-            .replace('__LOAD_URL_CALL__', () => anchor);
-        utilsCode = utilsCode.replace(anchor, () => `${payload.trimEnd()}\n${PATCH_END}`);
-        // Force-enable DevTools in packaged app
-        utilsCode = utilsCode.replace(
-            /devTools:\s*(?:!electron_1?\.app\.isPackaged|\(0,\s*debugConsole_1\.isDebugConsoleEnabled\)\(\))/g,
-            'devTools: true'
-        );
-        fs.writeFileSync(utilsPath, utilsCode);
-
+        fs.mkdirSync(path.dirname(fontDest), { recursive: true });
         fs.copyFileSync(path.join(__dirname, 'Vazirmatn-Variable.woff2'), fontDest);
 
         failLabel = 'Failed to repack ASAR.';
