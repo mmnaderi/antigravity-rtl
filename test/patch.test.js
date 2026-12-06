@@ -157,6 +157,84 @@ test('standalone app: payload runs, and unsafe config values never reach the pag
     assert.equal(saved.enFont, 'Vazirmatn');
 });
 
+test('standalone app: entrypoint wrapper patches without dist/utils.js anchors, hooks web-contents-created, and restores', async () => {
+    const root = tmp();
+    const src = path.join(root, 'src');
+    fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
+    const origPkg = JSON.stringify({ name: 'antigravity', main: 'dist/main.js' }, null, 2) + '\n';
+    const origMain = 'globalThis.__ORIG_MAIN_RAN__ = true;\n';
+    fs.writeFileSync(path.join(src, 'package.json'), origPkg);
+    fs.writeFileSync(path.join(src, 'dist', 'main.js'), origMain);
+    fs.writeFileSync(path.join(src, 'dist', 'utils.js'), '// totally refactored utils with no anchors\n');
+    const asarPath = path.join(root, 'app.asar');
+    await asar.createPackage(src, asarPath);
+
+    assert.equal(await patchApp(asarPath, { exitOnError: false }), true);
+    asar.uncache(asarPath);
+    const patchedPkg = JSON.parse(asar.extractFile(asarPath, 'package.json').toString('utf8'));
+    assert.equal(patchedPkg.main, 'dist/antigravity-rtl-boot.js');
+    const bootCode = asar.extractFile(asarPath, 'dist/antigravity-rtl-boot.js').toString('utf8');
+    assert.doesNotThrow(() => new vm.Script(bootCode), 'boot wrapper must be valid JavaScript');
+    assert.ok(bootCode.includes('web-contents-created'));
+
+    // Execute boot wrapper with mocked electron app & main.js
+    const runDir = path.join(root, 'run', 'dist');
+    fs.mkdirSync(runDir, { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'main.js'), origMain);
+    fs.writeFileSync(path.join(runDir, 'antigravity-rtl-boot.js'), bootCode);
+    fs.copyFileSync(path.join(BIN, 'Vazirmatn-Variable.woff2'), path.join(runDir, 'Vazirmatn-Variable.woff2'));
+
+    process.env.HOME = process.env.USERPROFILE = root;
+    let createdHandler = null;
+    const mockElectron = {
+        app: {
+            on: (ev, fn) => { if (ev === 'web-contents-created') createdHandler = fn; }
+        }
+    };
+    const origRequire = createRequire(import.meta.url);
+    const customRequire = (id) => (
+        id === 'electron'
+            ? mockElectron
+            : origRequire(id.startsWith('.') ? path.resolve(runDir, id) : id)
+    );
+    globalThis.__ORIG_MAIN_RAN__ = false;
+    new Function('require', '__dirname', '__filename', bootCode)(
+        customRequire, runDir, path.join(runDir, 'antigravity-rtl-boot.js')
+    );
+    assert.equal(globalThis.__ORIG_MAIN_RAN__, true);
+    assert.equal(typeof createdHandler, 'function');
+
+    // Webview should be ignored
+    let webviewHooked = false;
+    createdHandler({}, { getType: () => 'webview', on: () => { webviewHooked = true; } });
+    assert.equal(webviewHooked, false);
+
+    // Hub webContents should inject RTL script and handle SAVE_RTL_CONFIG
+    const hubHandlers = {};
+    let pageScript = null;
+    const hubContents = {
+        getType: () => 'window',
+        on: (ev, fn) => { hubHandlers[ev] = fn; },
+        getURL: () => 'https://127.0.0.1:4321/',
+        executeJavaScript: (code) => { pageScript = code; return Promise.resolve(); }
+    };
+    createdHandler({}, hubContents);
+    hubHandlers['dom-ready']();
+    assert.doesNotThrow(() => new vm.Script(pageScript), 'injected page script must be valid JS');
+    assert.ok(pageScript.includes('window.__antigravityRtlCore'));
+    hubHandlers['console-message']({}, 0, 'SAVE_RTL_CONFIG|{"fs":"19"}');
+    const saved = JSON.parse(fs.readFileSync(path.join(root, '.antigravity-rtl.json'), 'utf8'));
+    assert.equal(saved.fs, '19');
+
+    // Re-patch, lost-backup repair, and restore
+    assert.equal(await patchApp(asarPath, { exitOnError: false }), true);
+    fs.unlinkSync(asarPath + '.bak');
+    assert.equal(await patchApp(asarPath, { exitOnError: false }), true);
+    assert.equal(await restoreApp(asarPath, { exitOnError: false }), true);
+    asar.uncache(asarPath);
+    assert.equal(asar.extractFile(asarPath, 'package.json').toString('utf8'), origPkg);
+});
+
 test('IDE: a patched main.js is never backed up, so restore removes the hook', async () => {
     const appDir = tmp();
     const wbDir = path.join(appDir, 'out', 'vs', 'code', 'electron-browser', 'workbench');
