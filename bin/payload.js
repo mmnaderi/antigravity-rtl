@@ -416,11 +416,13 @@ if (!win.__antigravityRtlHooked) {
                     let forceRtlStyle = (isRTL && forceRTL) ? \`
                         .prose p, .prose li, .prose ul, .prose ol, .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6, .prose blockquote,
                         .markdown-body p, .markdown-body li, .markdown-body ul, .markdown-body ol, .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, .markdown-body h6, .markdown-body blockquote,
-                        [data-testid="chat-message"] p, [data-testid="chat-message"] li, [data-testid="chat-message"] ul, [data-testid="chat-message"] ol, [data-testid="chat-message"] h1, [data-testid="chat-message"] h2, [data-testid="chat-message"] h3, [data-testid="chat-message"] h4, [data-testid="chat-message"] h5, [data-testid="chat-message"] h6,
+                        .leading-relaxed p, .leading-relaxed li, .leading-relaxed ul, .leading-relaxed ol, .leading-relaxed h1, .leading-relaxed h2, .leading-relaxed h3, .leading-relaxed h4, .leading-relaxed h5, .leading-relaxed h6, .leading-relaxed blockquote,
+                        .rendered-markdown p, .rendered-markdown li, .rendered-markdown ul, .rendered-markdown ol, .rendered-markdown h1, .rendered-markdown h2, .rendered-markdown h3, .rendered-markdown h4, .rendered-markdown h5, .rendered-markdown h6, .rendered-markdown blockquote,
+                        [data-markdown-root] p, [data-markdown-root] li, [data-markdown-root] ul, [data-markdown-root] ol, [data-markdown-root] h1, [data-markdown-root] h2, [data-markdown-root] h3, [data-markdown-root] h4, [data-markdown-root] h5, [data-markdown-root] h6, [data-markdown-root] blockquote,
+                        [data-testid="chat-message"] p, [data-testid="chat-message"] li, [data-testid="chat-message"] ul, [data-testid="chat-message"] ol, [data-testid="chat-message"] h1, [data-testid="chat-message"] h2, [data-testid="chat-message"] h3, [data-testid="chat-message"] h4, [data-testid="chat-message"] h5, [data-testid="chat-message"] h6, [data-testid="chat-message"] blockquote,
                         [data-testid="user-input-step"] p, [data-testid="user-input-step"] li, [data-testid="user-input-step"] .whitespace-pre-wrap,
                         [data-testid="conversation-view"] p, [data-testid="conversation-view"] li, [data-testid="conversation-view"] ul, [data-testid="conversation-view"] ol,
                         [data-testid="conversation-view"] h1, [data-testid="conversation-view"] h2, [data-testid="conversation-view"] h3, [data-testid="conversation-view"] h4, [data-testid="conversation-view"] h5, [data-testid="conversation-view"] h6, [data-testid="conversation-view"] blockquote,
-                        .leading-relaxed p, .leading-relaxed li,
                         div:has(> [role="radiogroup"]),
                         label[for^="ask-opt-"] {
                             direction: rtl !important;
@@ -457,9 +459,18 @@ if (!win.__antigravityRtlHooked) {
                             text-align: start;
                         }
                         p[dir="rtl"], li[dir="rtl"], blockquote[dir="rtl"],
-                        h1[dir="rtl"], h2[dir="rtl"], h3[dir="rtl"], h4[dir="rtl"], h5[dir="rtl"], h6[dir="rtl"] {
+                        h1[dir="rtl"], h2[dir="rtl"], h3[dir="rtl"], h4[dir="rtl"], h5[dir="rtl"], h6[dir="rtl"],
+                        ul[dir="rtl"], ol[dir="rtl"] {
                             direction: rtl;
                             text-align: right;
+                            unicode-bidi: isolate;
+                        }
+                        p[dir="ltr"], li[dir="ltr"], blockquote[dir="ltr"],
+                        h1[dir="ltr"], h2[dir="ltr"], h3[dir="ltr"], h4[dir="ltr"], h5[dir="ltr"], h6[dir="ltr"],
+                        ul[dir="ltr"], ol[dir="ltr"] {
+                            direction: ltr;
+                            text-align: left;
+                            unicode-bidi: isolate;
                         }
                         .prose > *, [data-testid="chat-message"] > *, .markdown-body > * {
                             unicode-bidi: plaintext;

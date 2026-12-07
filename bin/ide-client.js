@@ -47,6 +47,8 @@
                     [data-testid="conversation-view"] span,
                     .prose p, .prose li, .prose span,
                     .markdown-body p, .markdown-body li,
+                    .rendered-markdown p, .rendered-markdown li,
+                    [data-markdown-root] p, [data-markdown-root] li,
                     [data-testid="chat-message"] p,
                     .leading-relaxed, .leading-relaxed p,
                     [contenteditable="true"], [contenteditable="true"] p {
@@ -87,15 +89,17 @@
             const codeFontRule = state.codeFont ? `font-family: '${state.codeFont}', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;` : '';
 
             const forceRtlStyle = state.forceRTL ? `
-                .prose > *:not(pre):not(code):not(.md-table-host), 
-                [data-testid="chat-message"] > *:not(pre):not(code):not(.md-table-host), 
-                .markdown-body > *:not(pre):not(code):not(.md-table-host), 
-                .leading-relaxed > *:not(pre):not(code):not(.md-table-host),
-                [data-testid="user-input-step"],
-                [data-testid="user-input-step"] > *:not(pre):not(code):not(.md-table-host),
+                .prose p, .prose li, .prose ul, .prose ol, .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6, .prose blockquote,
+                .markdown-body p, .markdown-body li, .markdown-body ul, .markdown-body ol, .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, .markdown-body h6, .markdown-body blockquote,
+                .leading-relaxed p, .leading-relaxed li, .leading-relaxed ul, .leading-relaxed ol, .leading-relaxed h1, .leading-relaxed h2, .leading-relaxed h3, .leading-relaxed h4, .leading-relaxed h5, .leading-relaxed h6, .leading-relaxed blockquote,
+                .rendered-markdown p, .rendered-markdown li, .rendered-markdown ul, .rendered-markdown ol, .rendered-markdown h1, .rendered-markdown h2, .rendered-markdown h3, .rendered-markdown h4, .rendered-markdown h5, .rendered-markdown h6, .rendered-markdown blockquote,
+                [data-markdown-root] p, [data-markdown-root] li, [data-markdown-root] ul, [data-markdown-root] ol, [data-markdown-root] h1, [data-markdown-root] h2, [data-markdown-root] h3, [data-markdown-root] h4, [data-markdown-root] h5, [data-markdown-root] h6, [data-markdown-root] blockquote,
+                [data-testid="chat-message"] p, [data-testid="chat-message"] li, [data-testid="chat-message"] ul, [data-testid="chat-message"] ol, [data-testid="chat-message"] h1, [data-testid="chat-message"] h2, [data-testid="chat-message"] h3, [data-testid="chat-message"] h4, [data-testid="chat-message"] h5, [data-testid="chat-message"] h6, [data-testid="chat-message"] blockquote,
+                [data-testid="user-input-step"] p, [data-testid="user-input-step"] li, [data-testid="user-input-step"] .whitespace-pre-wrap,
+                [data-testid="conversation-view"] p, [data-testid="conversation-view"] li, [data-testid="conversation-view"] ul, [data-testid="conversation-view"] ol,
+                [data-testid="conversation-view"] h1, [data-testid="conversation-view"] h2, [data-testid="conversation-view"] h3, [data-testid="conversation-view"] h4, [data-testid="conversation-view"] h5, [data-testid="conversation-view"] h6, [data-testid="conversation-view"] blockquote,
                 div:has(> [role="radiogroup"]),
-                label[for^="ask-opt-"],
-                [data-testid="conversation-view"] > *:not(pre):not(code):not(.md-table-host) {
+                label[for^="ask-opt-"] {
                     direction: rtl !important;
                     text-align: right !important;
                     unicode-bidi: isolate !important;
@@ -124,7 +128,7 @@
                 [dir="rtl"] *:not(.codicon):not([class*="codicon-"]):not(.google-symbols):not(pre):not(code):not(.monaco-editor):not(.monaco-editor *):not(.katex):not(.katex *):not(mjx-container):not(mjx-container *):not(math):not(math *),
                 [data-testid="conversation-view"] p,
                 [data-testid="conversation-view"] li,
-                [data-testid="conversation-view"] span:not(.katex *),
+                [data-testid="conversation-view"] span:not(.katex):not(.katex *):not(.katex-display):not(.katex-display *):not(mjx-container *):not(math *),
                 [data-testid="conversation-view"] h1,
                 [data-testid="conversation-view"] h2,
                 [data-testid="conversation-view"] h3,
@@ -133,11 +137,11 @@
                 .leading-relaxed,
                 .leading-relaxed p,
                 .leading-relaxed li,
-                .leading-relaxed span:not(.katex *),
+                .leading-relaxed span:not(.katex):not(.katex *):not(.katex-display):not(.katex-display *):not(mjx-container *):not(math *),
                 .rendered-markdown,
                 .rendered-markdown p,
                 .rendered-markdown li,
-                .rendered-markdown span:not(.katex *),
+                .rendered-markdown span:not(.katex):not(.katex *):not(.katex-display):not(.katex-display *):not(mjx-container *):not(math *),
                 .prose,
                 .prose p,
                 .prose li,
@@ -147,7 +151,7 @@
                 [data-testid="chat-message"],
                 [data-testid="chat-message"] p,
                 [data-testid="user-input-step"],
-                [data-testid="user-input-step"] *,
+                [data-testid="user-input-step"] *:not(pre):not(code):not(.katex):not(.katex *):not(.katex-display):not(.katex-display *):not(mjx-container):not(mjx-container *):not(math):not(math *),
                 [contenteditable="true"],
                 [contenteditable="true"] p,
                 [contenteditable="true"] span,
@@ -161,11 +165,25 @@
                     font-size: ${state.fs}px !important;
                 }
 
-                p, h1, h2, h3, h4, h5, h6, ul, ol {
+                p, li, blockquote, h1, h2, h3, h4, h5, h6, ul, ol {
                     unicode-bidi: plaintext;
                     text-align: start;
                 }
-                .prose > *, [data-testid="chat-message"] > *, .markdown-body > *, [data-testid="conversation-view"] * {
+                p[dir="rtl"], li[dir="rtl"], blockquote[dir="rtl"],
+                h1[dir="rtl"], h2[dir="rtl"], h3[dir="rtl"], h4[dir="rtl"], h5[dir="rtl"], h6[dir="rtl"],
+                ul[dir="rtl"], ol[dir="rtl"] {
+                    direction: rtl;
+                    text-align: right;
+                    unicode-bidi: isolate;
+                }
+                p[dir="ltr"], li[dir="ltr"], blockquote[dir="ltr"],
+                h1[dir="ltr"], h2[dir="ltr"], h3[dir="ltr"], h4[dir="ltr"], h5[dir="ltr"], h6[dir="ltr"],
+                ul[dir="ltr"], ol[dir="ltr"] {
+                    direction: ltr;
+                    text-align: left;
+                    unicode-bidi: isolate;
+                }
+                .prose > *, [data-testid="chat-message"] > *, .markdown-body > * {
                     unicode-bidi: plaintext;
                     text-align: start;
                 }
@@ -189,6 +207,15 @@
                 [dir="rtl"] ul:not(#_), [dir="rtl"] ol:not(#_) {
                     padding-left: 0 !important;
                     padding-right: 1.25rem !important;
+                }
+
+                /* Nested RTL List Padding Fix */
+                [dir="rtl"] ul:not(#_) ul:not(#_), [dir="rtl"] ul:not(#_) ol:not(#_),
+                [dir="rtl"] ol:not(#_) ul:not(#_), [dir="rtl"] ol:not(#_) ol:not(#_),
+                ul:not(#_)[dir="rtl"] ul:not(#_), ul:not(#_)[dir="rtl"] ol:not(#_),
+                ol:not(#_)[dir="rtl"] ul:not(#_), ol:not(#_)[dir="rtl"] ol:not(#_) {
+                    padding-left: 0 !important;
+                    padding-right: 2.5rem !important;
                 }
 
                 /* Antigravity Table RTL Centering & Bleed Fix */
@@ -270,7 +297,13 @@
 
                 /* Strict Protection & Custom Font for Monaco Code Editor, Diff Editor, and Terminal */
                 pre:not([dir="rtl"]), code:not([dir="rtl"]),
-                pre:not([dir="rtl"]) *, code:not([dir="rtl"]) *,
+                pre:not([dir="rtl"]) *, code:not([dir="rtl"]) * {
+                    direction: ltr !important;
+                    text-align: left !important;
+                    unicode-bidi: isolate !important;
+                    ${codeFontRule}
+                }
+
                 .monaco-editor, .monaco-editor *,
                 .monaco-diff-editor, .monaco-diff-editor *,
                 .part.terminal, .part.terminal *,
@@ -279,7 +312,7 @@
                     direction: ltr !important;
                     text-align: left !important;
                     unicode-bidi: normal !important;
-                    \${codeFontRule}
+                    ${codeFontRule}
                 }
 
                 pre[dir="rtl"] .code-block,
@@ -294,8 +327,8 @@
                 code[dir="rtl"] * {
                     direction: rtl !important;
                     text-align: right !important;
-                    unicode-bidi: normal !important;
-                    \${codeFontRule}
+                    unicode-bidi: isolate !important;
+                    ${codeFontRule}
                 }
 
                 /* Math & Formula LTR Fix */
@@ -371,11 +404,25 @@
         // Input & DOM Direction Logic
         function updateDir() {
             if (!state.isRTL) {
+                const excluded = '.monaco-editor, .terminal, .xterm, .katex, .katex-display, mjx-container, math';
+                document.querySelectorAll('pre[dir="rtl"]').forEach(el => {
+                    if (!el.closest(excluded)) el.removeAttribute('dir');
+                });
+                document.querySelectorAll('[dir="rtl"]').forEach(el => {
+                    if (el.closest(excluded)) return;
+                    if (el.classList && el.classList.contains('md-table-host')) {
+                        el.removeAttribute('dir');
+                        return;
+                    }
+                    el.setAttribute('dir', 'ltr');
+                });
                 document.querySelectorAll(`
                     .prose > *, [data-testid="chat-message"] > *, .markdown-body > *,
-                    .leading-relaxed > *, [data-testid="conversation-view"] p, [data-testid="conversation-view"] li,
+                    .leading-relaxed > *, .rendered-markdown > *, [data-markdown-root] > *,
+                    [data-testid="conversation-view"] p, [data-testid="conversation-view"] li,
                     [contenteditable="true"], [contenteditable="true"] p, table
                 `).forEach(el => {
+                    if (el.closest(excluded)) return;
                     if (el.getAttribute('dir') !== 'ltr') el.setAttribute('dir', 'ltr');
                 });
                 document.querySelectorAll('.md-table-host').forEach(el => {
@@ -605,6 +652,20 @@
             saveConfig();
             updateUI();
         }
+
+        window.__antigravityRtlApplyConfig = (cfg) => {
+            if (!cfg || typeof cfg !== 'object') return;
+            if (typeof cfg.isRTL === 'boolean') state.isRTL = cfg.isRTL;
+            if (typeof cfg.forceRTL === 'boolean') state.forceRTL = cfg.forceRTL;
+            for (const [k, id] of [['faFont', 'rtl-panel-fa-font'], ['enFont', 'rtl-panel-en-font'], ['codeFont', 'rtl-panel-code-font'], ['lh', 'rtl-panel-lh'], ['fs', 'rtl-panel-fs']]) {
+                if (typeof cfg[k] === 'string') {
+                    state[k] = cfg[k];
+                    const input = document.getElementById(id);
+                    if (input && input.value !== cfg[k]) input.value = cfg[k];
+                }
+            }
+            updateUI();
+        };
 
         function getStatusBarTarget() {
             return document.querySelector('.part.statusbar .right-items') || 

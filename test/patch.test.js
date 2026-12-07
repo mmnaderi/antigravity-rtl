@@ -369,3 +369,255 @@ test('standalone app: async invokeWindowLoadUrl anchor patches, avoids duplicate
     assert.equal(await restoreApp(asarPath, { exitOnError: false }), true);
     assert.equal(readUtils(asarPath), original);
 });
+
+function createMockDom() {
+    const makeNode = (tag) => ({
+        nodeType: 1,
+        tagName: tag.toUpperCase(),
+        id: '',
+        className: '',
+        textContent: '',
+        value: '',
+        children: [],
+        parentElement: null,
+        style: { cssText: '' },
+        attributes: {},
+        appendChild(child) {
+            child.parentElement = this;
+            this.children.push(child);
+            return child;
+        },
+        prepend(child) {
+            child.parentElement = this;
+            this.children.unshift(child);
+            return child;
+        },
+        setAttribute(k, v) { this.attributes[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null; },
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k); },
+        removeAttribute(k) { delete this.attributes[k]; },
+        addEventListener() {},
+        get firstChild() { return this.children[0] || null; }
+    });
+    const el = (tag) => {
+        const n = makeNode(tag);
+        n.classList = { contains: (cls) => String(n.className || '').split(/\s+/).includes(cls) };
+        n.closest = (sel) => {
+            const parts = sel.split(',').map(s => s.trim()).filter(Boolean);
+            let cur = n;
+            while (cur) {
+                if (parts.some(p => matchSimple(cur, p))) return cur;
+                cur = cur.parentElement;
+            }
+            return null;
+        };
+        n.querySelectorAll = (sel) => queryAll(n, sel);
+        n.querySelector = (sel) => queryAll(n, sel)[0] || null;
+        return n;
+    };
+    const matchSimple = (node, sel) => {
+        if (!node || node.nodeType !== 1) return false;
+        if (sel.startsWith('.')) {
+            return String(node.className || '').split(/\s+/).includes(sel.slice(1));
+        }
+        const attrMatch = sel.match(/^\[([^\]=]+)(?:="([^"]*)")?\]$/);
+        if (attrMatch) {
+            const [, k, v] = attrMatch;
+            return v === undefined ? node.hasAttribute(k) : node.getAttribute(k) === v;
+        }
+        const tagAttrMatch = sel.match(/^([a-z0-9-]+)\[([^\]=]+)="([^"]*)"\]$/i);
+        if (tagAttrMatch) {
+            const [, tag, k, v] = tagAttrMatch;
+            return node.tagName === tag.toUpperCase() && node.getAttribute(k) === v;
+        }
+        return node.tagName === sel.toUpperCase();
+    };
+    const walkUp = (node, pred) => {
+        let cur = node;
+        while (cur) {
+            if (pred(cur)) return true;
+            cur = cur.parentElement;
+        }
+        return false;
+    };
+    const matchChain = (node, sel) => {
+        const parts = sel.trim().split(/\s+/);
+        if (parts.length === 1) return matchSimple(node, parts[0]);
+        if (parts.length === 2) {
+            return matchSimple(node, parts[1]) && walkUp(node.parentElement, p => matchSimple(p, parts[0]));
+        }
+        if (parts.length === 3 && parts[1] === '>') {
+            return matchSimple(node, parts[2]) && matchSimple(node.parentElement, parts[0]);
+        }
+        return false;
+    };
+    const walk = (root, out = []) => {
+        for (const c of root.children || []) {
+            out.push(c);
+            walk(c, out);
+        }
+        return out;
+    };
+    const queryAll = (root, selector) => walk(root).filter(n => selector.split(',').some(p => matchChain(n, p.trim())));
+    const head = el('head');
+    const body = el('body');
+    const doc = {
+        head,
+        body,
+        createElement: el,
+        getElementById: (id) => walk({ children: [head, body] }).find(n => n.id === id) || null,
+        querySelector: (sel) => queryAll({ children: [head, body] }, sel)[0] || null,
+        querySelectorAll: (sel) => queryAll({ children: [head, body] }, sel),
+        addEventListener() {}
+    };
+    return { el, document: doc };
+}
+
+test('rtl-core: covers leading-relaxed, rendered-markdown, data-markdown-root, blockquote and excludes math', () => {
+    const { el, document } = createMockDom();
+    const ctx = {
+        window: {},
+        document,
+        setTimeout,
+        clearTimeout,
+        MutationObserver: class { observe() {} }
+    };
+    ctx.window = ctx;
+    vm.runInNewContext(fs.readFileSync(path.join(BIN, 'rtl-core.js'), 'utf8'), ctx);
+
+    const lr = el('div'); lr.className = 'leading-relaxed';
+    const lrP = el('p'); lrP.textContent = 'سلام دنیا';
+    lr.appendChild(lrP);
+
+    const rm = el('div'); rm.className = 'rendered-markdown';
+    const rmH2 = el('h2'); rmH2.textContent = 'تیتر فارسی';
+    rm.appendChild(rmH2);
+
+    const dmr = el('div'); dmr.setAttribute('data-markdown-root', 'true');
+    const dmrLi = el('li'); dmrLi.textContent = 'مورد اول';
+    dmr.appendChild(dmrLi);
+
+    const cv = el('div'); cv.setAttribute('data-testid', 'conversation-view');
+    const bq = el('blockquote'); bq.textContent = 'نقل قول فارسی';
+    cv.appendChild(bq);
+
+    const katex = el('span'); katex.className = 'katex';
+    const mathTable = el('table'); mathTable.textContent = 'س';
+    katex.appendChild(mathTable);
+    const mjx = el('mjx-container');
+    const mjxTable = el('table'); mjxTable.textContent = 'س';
+    mjx.appendChild(mjxTable);
+    const mathEl = el('math');
+    const mathInnerTable = el('table'); mathInnerTable.textContent = 'س';
+    mathEl.appendChild(mathInnerTable);
+    lr.appendChild(katex);
+    lr.appendChild(mjx);
+    lr.appendChild(mathEl);
+
+    document.body.appendChild(lr);
+    document.body.appendChild(rm);
+    document.body.appendChild(dmr);
+    document.body.appendChild(cv);
+
+    ctx.window.__antigravityRtlCore.updateDir(false);
+
+    assert.equal(lrP.getAttribute('dir'), 'rtl');
+    assert.equal(rmH2.getAttribute('dir'), 'rtl');
+    assert.equal(dmrLi.getAttribute('dir'), 'rtl');
+    assert.equal(bq.getAttribute('dir'), 'rtl');
+    assert.equal(mathTable.getAttribute('dir'), null);
+    assert.equal(mjxTable.getAttribute('dir'), null);
+    assert.equal(mathInnerTable.getAttribute('dir'), null);
+});
+
+test('ide-client: valid CSS without literal codeFontRule, isolates explicit dir blocks, protects katex, and syncs config', () => {
+    const { el, document } = createMockDom();
+    const ctx = {
+        window: {},
+        document,
+        console,
+        setTimeout,
+        clearTimeout,
+        MutationObserver: class { observe() {} }
+    };
+    ctx.window = ctx;
+
+    const coreCode = fs.readFileSync(path.join(BIN, 'rtl-core.js'), 'utf8');
+    const clientCode = fs.readFileSync(path.join(BIN, 'ide-client.js'), 'utf8')
+        .replaceAll('__FONT_BASE64__', '')
+        .replaceAll('__RTL_CONFIG__', JSON.stringify({ isRTL: true, forceRTL: false, codeFont: 'JetBrains Mono' }));
+
+    const pre = el('pre'); pre.setAttribute('dir', 'rtl'); pre.textContent = 'سلام';
+    const katex = el('span'); katex.className = 'katex';
+    const katexP = el('p'); katexP.setAttribute('dir', 'rtl');
+    katex.appendChild(katexP);
+    document.body.appendChild(pre);
+    document.body.appendChild(katex);
+
+    vm.runInNewContext(coreCode + '\n' + clientCode, ctx);
+
+    const styleEl = document.getElementById('antigravity-rtl-style');
+    assert.ok(styleEl);
+    assert.ok(!styleEl.textContent.includes('${codeFontRule}'), 'must not emit literal ${codeFontRule}');
+    assert.ok(styleEl.textContent.includes("'JetBrains Mono'"));
+    assert.ok(!styleEl.textContent.includes('[data-testid="conversation-view"] *'));
+    assert.ok(styleEl.textContent.includes('span:not(.katex):not(.katex *)'));
+    assert.match(styleEl.textContent, /p\[dir="rtl"\][\s\S]*?unicode-bidi:\s*isolate/);
+    assert.match(styleEl.textContent, /p\[dir="ltr"\][\s\S]*?unicode-bidi:\s*isolate/);
+
+    ctx.window.__antigravityRtlApplyConfig({ isRTL: false, forceRTL: true, codeFont: '' });
+    assert.equal(styleEl.textContent, '');
+    assert.equal(pre.getAttribute('dir'), null);
+    assert.equal(katexP.getAttribute('dir'), 'rtl');
+
+    ctx.window.__antigravityRtlApplyConfig({ isRTL: true, forceRTL: true, codeFont: '' });
+    assert.ok(!styleEl.textContent.includes('${codeFontRule}'));
+    assert.ok(styleEl.textContent.includes('.rendered-markdown p'));
+    assert.ok(styleEl.textContent.includes('[data-markdown-root] p'));
+    assert.ok(!styleEl.textContent.includes('.prose > *:not(pre)'));
+});
+
+test('payload: includes explicit isolate rules for dir blocks and updated forceRtlStyle selectors', async () => {
+    const root = tmp();
+    const src = path.join(root, 'src');
+    fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
+    fs.writeFileSync(path.join(src, 'dist', 'utils.js'), 'module.exports = (win, url) => {\n    void win.loadURL(url);\n};\n');
+    const asarPath = path.join(root, 'app.asar');
+    await asar.createPackage(src, asarPath);
+    await patchApp(asarPath, { exitOnError: false });
+
+    const handlers = {};
+    let pageScript;
+    const win = {
+        loadURL() {},
+        webContents: {
+            on: (event, fn) => { handlers[event] = fn; },
+            getURL: () => 'http://127.0.0.1:4000/',
+            executeJavaScript: (code) => { pageScript = code; return Promise.resolve(); }
+        }
+    };
+    const mod = { exports: {} };
+    new Function('module', 'require', '__dirname', readUtils(asarPath))(mod, createRequire(import.meta.url), BIN);
+    mod.exports(win, 'http://127.0.0.1:4000/');
+
+    const prevHome = process.env.HOME;
+    const prevUserProfile = process.env.USERPROFILE;
+    process.env.HOME = process.env.USERPROFILE = root;
+    try {
+        fs.writeFileSync(path.join(root, '.antigravity-rtl.json'), JSON.stringify({ forceRTL: true, isRTL: true }));
+        handlers['dom-ready']();
+        assert.doesNotThrow(() => new vm.Script(pageScript));
+        assert.ok(pageScript.includes('.rendered-markdown p'));
+        assert.ok(pageScript.includes('[data-markdown-root] p'));
+        assert.ok(pageScript.includes('[data-testid="chat-message"] blockquote'));
+        assert.match(pageScript, /p\[dir="rtl"\][\s\S]*?ul\[dir="rtl"\][\s\S]*?unicode-bidi:\s*isolate/);
+        assert.match(pageScript, /p\[dir="ltr"\][\s\S]*?ul\[dir="ltr"\][\s\S]*?unicode-bidi:\s*isolate/);
+    } finally {
+        process.env.HOME = prevHome;
+        process.env.USERPROFILE = prevUserProfile;
+    }
+});
+
+test('ide-main: valid ESM syntax', () => {
+    execFileSync(process.execPath, ['--check', path.join(BIN, 'ide-main.js')], { stdio: 'pipe' });
+});
