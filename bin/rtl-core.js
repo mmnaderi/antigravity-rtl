@@ -9,17 +9,20 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
     const BLOCKS = `
         .prose p, .prose li, .prose ul, .prose ol, .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6, .prose blockquote,
         .markdown-body p, .markdown-body li, .markdown-body ul, .markdown-body ol, .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, .markdown-body h6, .markdown-body blockquote,
-        [data-testid="chat-message"] p, [data-testid="chat-message"] li, [data-testid="chat-message"] ul, [data-testid="chat-message"] ol, [data-testid="chat-message"] h1, [data-testid="chat-message"] h2, [data-testid="chat-message"] h3, [data-testid="chat-message"] h4, [data-testid="chat-message"] h5, [data-testid="chat-message"] h6,
+        .leading-relaxed p, .leading-relaxed li, .leading-relaxed ul, .leading-relaxed ol, .leading-relaxed h1, .leading-relaxed h2, .leading-relaxed h3, .leading-relaxed h4, .leading-relaxed h5, .leading-relaxed h6, .leading-relaxed blockquote,
+        .rendered-markdown p, .rendered-markdown li, .rendered-markdown ul, .rendered-markdown ol, .rendered-markdown h1, .rendered-markdown h2, .rendered-markdown h3, .rendered-markdown h4, .rendered-markdown h5, .rendered-markdown h6, .rendered-markdown blockquote,
+        [data-markdown-root] p, [data-markdown-root] li, [data-markdown-root] ul, [data-markdown-root] ol, [data-markdown-root] h1, [data-markdown-root] h2, [data-markdown-root] h3, [data-markdown-root] h4, [data-markdown-root] h5, [data-markdown-root] h6, [data-markdown-root] blockquote,
+        [data-testid="chat-message"] p, [data-testid="chat-message"] li, [data-testid="chat-message"] ul, [data-testid="chat-message"] ol, [data-testid="chat-message"] h1, [data-testid="chat-message"] h2, [data-testid="chat-message"] h3, [data-testid="chat-message"] h4, [data-testid="chat-message"] h5, [data-testid="chat-message"] h6, [data-testid="chat-message"] blockquote,
         [data-testid="user-input-step"] p, [data-testid="user-input-step"] li, [data-testid="user-input-step"] .whitespace-pre-wrap,
         [data-testid="conversation-view"] p, [data-testid="conversation-view"] li, [data-testid="conversation-view"] ul, [data-testid="conversation-view"] ol,
-        [data-testid="conversation-view"] h1, [data-testid="conversation-view"] h2, [data-testid="conversation-view"] h3, [data-testid="conversation-view"] h4, [data-testid="conversation-view"] h5, [data-testid="conversation-view"] h6,
-        [data-markdown-root] pre, .prose pre, .markdown-body pre, [data-testid="chat-message"] pre, [data-testid="conversation-view"] pre,
+        [data-testid="conversation-view"] h1, [data-testid="conversation-view"] h2, [data-testid="conversation-view"] h3, [data-testid="conversation-view"] h4, [data-testid="conversation-view"] h5, [data-testid="conversation-view"] h6, [data-testid="conversation-view"] blockquote,
+        [data-markdown-root] pre, .prose pre, .markdown-body pre, .leading-relaxed pre, .rendered-markdown pre, [data-testid="chat-message"] pre, [data-testid="conversation-view"] pre,
         div:has(> [role="radiogroup"]),
         label[for^="ask-opt-"]
     `;
 
     const INPUTS = '[contenteditable="true"] p, [contenteditable="true"], textarea[data-testid="ask-question-writein"]';
-    const EXCLUDE = '.monaco-editor, .terminal, .xterm';
+    const EXCLUDE = '.monaco-editor, .terminal, .xterm, .katex, .katex-display, mjx-container, math, .math, .math-inline, .math-block';
     const PREVIEW = '[data-testid="markdown-code-block-preview"]';
 
     // Direction from the first strong letter: cheap, so it can run on every DOM change.
@@ -100,7 +103,7 @@ window.__antigravityRtlCore = window.__antigravityRtlCore || (() => {
 
         // Set direction specifically on table elements (both standalone and inside .md-table-host)
         document.querySelectorAll('.md-table-host table, .md-table-frame table, table').forEach(table => {
-            if (table.closest('.monaco-editor') || table.closest('.terminal')) return;
+            if (exclude && table.closest(exclude)) return;
             let dir = 'auto';
             if (forceRTL) {
                 dir = 'rtl';
